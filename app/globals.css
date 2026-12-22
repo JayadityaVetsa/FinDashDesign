@@ -6,38 +6,38 @@
 
 /* Premium Financial Terminal Color Palette */
 :root {
-  --font-inter: "Inter", "Segoe UI", Arial, sans-serif;
+  --font-inter: "DM Sans Variable", "Segoe UI", Arial, sans-serif;
   --font-jetbrains-mono: "Cascadia Code", Consolas, monospace;
-  --bg-primary: #0a0a0f;
-  --bg-secondary: #111118;
-  --bg-card: #16161f;
-  --bg-card-hover: #1c1c28;
+  --bg-primary: #101918;
+  --bg-secondary: #14201f;
+  --bg-card: #192624;
+  --bg-card-hover: #22322f;
   --border: #ffffff0f;
   --border-active: #ffffff20;
-  --accent-blue: #4f8ef7;
+  --accent-blue: #309982;
   --accent-green: #22c55e;
   --accent-red: #ef4444;
   --accent-amber: #f59e0b;
   --text-primary: #f0f0f5;
-  --text-secondary: #8888aa;
-  --text-muted: #555566;
+  --text-secondary: #afbfba;
+  --text-muted: #9badab;
 }
 
 /* Light mode (optional, but keeping for theme toggle) */
 :root:not(.dark) {
-  --bg-primary: #fafafa;
-  --bg-secondary: #f5f5f5;
+  --bg-primary: #f7f8f6;
+  --bg-secondary: #f1f4f1;
   --bg-card: #ffffff;
   --bg-card-hover: #f9f9f9;
-  --border: #0000000f;
+  --border: #182d271b;
   --border-active: #00000020;
-  --accent-blue: #2563eb;
+  --accent-blue: #10695b;
   --accent-green: #16a34a;
   --accent-red: #dc2626;
   --accent-amber: #d97706;
-  --text-primary: #0a0a0f;
-  --text-secondary: #555566;
-  --text-muted: #8888aa;
+  --text-primary: #192c29;
+  --text-secondary: #526562;
+  --text-muted: #62726f;
 }
 
 @theme inline {
@@ -115,6 +115,7 @@ body {
 
 /* Widget drag handle */
 .widget-handle {
+  touch-action: none;
   cursor: grab;
   user-select: none;
 }
@@ -224,3 +225,9 @@ body {
 .price-pulse-red {
   animation: price-pulse-red 0.6s ease-out;
 }
+
+button:not(:disabled),summary{cursor:pointer}
+:focus-visible{outline:2px solid #399982;outline-offset:3px}
+.fd-mark{flex-shrink:0;display:inline-block;vertical-align:middle}
+
+.research[inert]{pointer-events:none}

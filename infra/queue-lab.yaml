@@ -1,0 +1,24 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Temporary FinDash standard SQS queue and dead-letter queue for synthetic runs.
+Resources:
+  Failed:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 345600
+  Runs:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 30
+      MessageRetentionPeriod: 86400
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt Failed.Arn
+        maxReceiveCount: 4
+Outputs:
+  RunQueueUrl:
+    Value: !Ref Runs
+  RunQueueArn:
+    Value: !GetAtt Runs.Arn
+  FailedQueueUrl:
+    Value: !Ref Failed

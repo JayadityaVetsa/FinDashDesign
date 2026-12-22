@@ -13,5 +13,23 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: node scripts/infra-check.cjs
       - run: npm run build
       - run: npm run test:e2e
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+
+  analytics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B -ntp -f backend/pom.xml verify
+      - run: java -jar backend/target/analytics-1.0.0.jar --export /tmp/snapshots.json
+      - run: docker compose config --quiet
+        env:
+          ANALYSIS_SECRET: ci-validation-only-no-deployment-needed

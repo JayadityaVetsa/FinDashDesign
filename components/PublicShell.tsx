@@ -1,10 +1,11 @@
+import Mark from "./Mark";
 import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
 import { FEEDBACK_URL, REPOSITORY_URL } from "@/lib/site";
 export function PublicHeader() {
   return <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-5">
-    <Link href="/" className="flex items-center gap-2 text-lg font-bold"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-blue)] text-white">F</span>FinDash</Link>
-    <nav aria-label="Main navigation" className="flex items-center gap-4 text-sm"><Link href="/demo">Try demo</Link><Link href="/guides">Guides</Link><Link href="/login" className="text-[var(--text-secondary)]">Log in</Link><ThemeToggle /></nav>
+    <Link href="/" className="flex items-center gap-2 text-lg font-bold"><Mark />FinDash</Link>
+    <nav aria-label="Main navigation" className="flex items-center gap-4 text-sm"><Link href="/">Research</Link><Link href="/demo">Demo</Link><Link href="/guides">Guides</Link>{process.env.NEXT_PUBLIC_GUEST_ONLY!=="true"&&<Link href="/login" className="text-[var(--text-secondary)]">Log in</Link>}<ThemeToggle /></nav>
   </header>;
 }
 export function PublicFooter() {

@@ -1,4 +1,5 @@
 const { PGlite } = require('@electric-sql/pglite');
+const { randomBytes } = require('node:crypto');
 const { createServer } = require('node:http');
 // Real PostgreSQL (WASM), exposing Neon's documented HTTP query protocol on
 // loopback only. Tests exercise the production driver without cloud credentials.
@@ -16,7 +17,16 @@ async function startPostgresGateway(directory) {
       return typeof value === 'object' ? JSON.stringify(value) : String(value);
     })),
   });
+  // The same gateway serves persistent local workspaces. Reject cross-site
+  // requests and require a per-process credential sent by the Neon driver.
+  const secret = randomBytes(32).toString('hex');
   const server = createServer(async (request, response) => {
+    if (request.method !== 'POST' || request.url !== '/sql' || request.headers.origin ||
+        request.headers['neon-connection-string']?.split('?')[0] !== url) {
+      response.writeHead(403);
+      response.end();
+      return;
+    }
     try {
       let raw = ''; for await (const chunk of request) raw += chunk;
       const body = JSON.parse(raw);
@@ -33,7 +43,8 @@ async function startPostgresGateway(directory) {
     }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  return { database, url: `postgresql://test:test@127.0.0.1:${server.address().port}/test`,
+  const url = `postgresql://local:${secret}@127.0.0.1:${server.address().port}/test`;
+  return { database, url,
     async close() { await new Promise(resolve => server.close(resolve)); await database.close(); } };
 }
 module.exports = { startPostgresGateway };

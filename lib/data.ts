@@ -5,7 +5,7 @@ export type { UserProfile, Holding, StoredDashboard } from "./models";
 // The server derives ownership exclusively from the HttpOnly session cookie.
 export const getProfile = (userId: string) => { if (!userId) throw new Error("Sign in first."); return apiRequest<UserProfile>("workspace?resource=profile", "GET", undefined, userId); };
 export const getUserDashboards = (userId: string) => { if (!userId) throw new Error("Sign in first."); return apiRequest<StoredDashboard[]>("workspace?resource=dashboards", "GET", undefined, userId); };
-export const updateProfile = (userId: string, updates: Partial<Omit<UserProfile, "id" | "created_at" | "updated_at">>) =>
+export const updateProfile = (userId: string, updates: Partial<Omit<UserProfile, "id" | "created_at" | "updated_at">> & {finnhub_key?:string|null}) =>
   apiRequest("workspace", "POST", { action: "profile", updates }, userId);
 export const createDashboard = (userId: string, name: string, widgets: WidgetConfig[] = [], position = 0) =>
   apiRequest<StoredDashboard>("workspace", "POST", { action: "create", name, widgets, position }, userId);

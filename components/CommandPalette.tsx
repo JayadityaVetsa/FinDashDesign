@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import { Search, X } from "lucide-react";
+import { findCompanies } from "@/lib/directory";
 import { ApiClient } from "@/lib/apiClient";
 import type { FinnhubSearchResult } from "@/lib/finnhub";
 
@@ -40,8 +41,9 @@ export default function CommandPalette({
 
   useEffect(() => {
     let cancelled = false;
+    const local=query.trim()?findCompanies(query).map(c=>({description:c.name,symbol:c.ticker,displaySymbol:c.ticker,type:c.exchange})):[];
     if (!apiKey || query.trim().length < 2) {
-      const frame = requestAnimationFrame(() => { setResults([]); setLoading(false); });
+      const frame = requestAnimationFrame(() => { setResults(local); setSelectedIndex(0); setLoading(false); });
       return () => cancelAnimationFrame(frame);
     }
 
@@ -51,12 +53,12 @@ export default function CommandPalette({
         const client = new ApiClient({ apiKey });
         const searchResults = await client.searchSymbol(query.trim());
         if (cancelled) return;
-        setResults(searchResults.slice(0, 10)); // Limit to 10 results
+        setResults([...local.slice(0,5),...searchResults.filter(x=>!local.slice(0,5).some(c=>x.symbol===c.symbol))].slice(0,10));
         setSelectedIndex(0);
       } catch (error) {
         if (cancelled) return;
         console.error("Search error:", error);
-        setResults([]);
+        setResults(local);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -141,9 +143,9 @@ export default function CommandPalette({
             </div>
           )}
 
-          {!loading && query.trim().length < 2 && (
+          {!loading && !query.trim() && (
             <div className="px-4 py-8 text-center text-sm text-[var(--text-secondary)]">
-              Type at least 2 characters to search
+              Type a ticker or company name
             </div>
           )}
 

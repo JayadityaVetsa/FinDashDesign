@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { Responsive, WidthProvider } from "react-grid-layout/legacy";
@@ -14,6 +15,8 @@ type LayoutItem = {
   readonly isResizable?: boolean;
 };
 type Layouts = { [P: string]: LayoutItem[] };
+import {companyFor} from "@/lib/directory";
+import {dollars,pct,change} from "@/lib/research";
 import { Plus } from "lucide-react";
 import { type WidgetConfig, type WidgetType } from "@/lib/widgetConfig";
 import AddWidgetModal from "@/components/AddWidgetModal";
@@ -103,7 +106,7 @@ function configsToLayouts(widgets: WidgetConfig[]): Layouts {
     layouts.sm!.push({ ...layoutItem, w: Math.min(layoutItem.w, 6), x: 0 });
     // A full-width reading order keeps ticker inputs and charts usable on phones.
     // Mobile rearrangement must not overwrite the saved desktop geometry.
-    layouts.xs!.push({ ...layoutItem, x: 0, y: mobileY, w: 6, minW: 6, isDraggable: false, isResizable: false });
+    layouts.xs!.push({ ...layoutItem, x: 0, y: mobileY, w: 6, minW: 6, isDraggable: true, isResizable: false });
     mobileY += layoutItem.h;
   });
   
@@ -138,11 +141,17 @@ export default function DashboardGrid({
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  const breakpoint=useRef("lg");
   const layouts = useMemo(() => configsToLayouts(widgets), [widgets]);
 
   const saveCurrentLayout = useCallback((newLayout: readonly LayoutItem[]) => {
     const currentWidgets = widgetsRef.current;
     const configMap = new Map(currentWidgets.map((w) => [w.id, w]));
+    if (breakpoint.current==="xs"){
+      const sorted=[...newLayout].sort((a,b)=>a.y-b.y).map(l=>configMap.get(l.i));
+      if(sorted.length===currentWidgets.length&&sorted.every(Boolean))onWidgetsChange(sorted as WidgetConfig[]);
+      return;
+    }
     const updated: WidgetConfig[] = [];
 
     newLayout.forEach((layout) => {
@@ -215,6 +224,20 @@ export default function DashboardGrid({
     const commonProps = { apiKey };
     const onClose = () => handleRemoveWidget(config.id);
     
+    if(!apiKey&&config.type!=="portfolio"){
+      const symbols=Array.isArray(config.settings.tickers)?config.settings.tickers.map(String):config.settings.ticker?[String(config.settings.ticker)]:[];
+      return <WidgetBase title={config.type.replaceAll("-"," ")} onClose={onClose}>
+        {symbols.map(ticker=>{
+          const company=companyFor(ticker),report=company?.report;
+          return <Link key={ticker} className="block rounded-lg p-2 hover:bg-[var(--bg-secondary)]" href={"/?account=1&company="+encodeURIComponent(ticker)}>
+          <strong>{ticker}</strong> {company?.name} ↗
+          {report?<div className="mt-1 text-sm">FY {report.year} sales · {dollars(report.sales[2])} · {pct(change(report))}</div>:<div>Open stock finder</div>}
+          </Link>
+        })}
+        <p className="my-2 text-xs text-[var(--text-muted)]">Connect a market feed to enable this widget’s market data.</p>
+        {!symbols.length&&<Link className="text-sm text-[var(--accent-blue)]" href="/?account=1">Browse free company reports →</Link>}
+      </WidgetBase>
+    }
     switch (config.type) {
       case "stock-quote":
         return (
@@ -328,6 +351,8 @@ export default function DashboardGrid({
         margin={[16, 16]}
         containerPadding={[0, 0]}
         draggableHandle=".widget-handle"
+        draggableCancel="button, input, select, textarea, a"
+        onBreakpointChange={(name)=>{breakpoint.current=name}}
         onDragStop={handleDragStop}
         onResizeStop={handleResizeStop}
         isResizable

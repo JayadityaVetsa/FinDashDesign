@@ -4,6 +4,8 @@ import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import AuthGate from "@/components/AuthGate";
 import DashboardGrid from "@/components/DashboardGrid";
+import PinnedResearch from "@/components/PinnedResearch";
+import PriceImport from "@/components/PriceImport";
 import Header from "@/components/Header";
 import Sidebar from "@/components/Sidebar";
 import CommandPalette from "@/components/CommandPalette";
@@ -57,7 +59,7 @@ export default function DashboardPage() {
         const uid = session.user.id;
         const profile = await getProfile(uid);
         if (cancelled) return;
-        if (!profile?.onboarding_completed || !profile.finnhub_key) {
+        if (!profile?.onboarding_completed) {
           router.replace("/onboarding"); return;
         }
         // Failed reads must never seed dashboards or reset a user's workspace.
@@ -85,8 +87,7 @@ export default function DashboardPage() {
         const active = restored.some(b => b.id === profile.active_dashboard_id)
           ? profile.active_dashboard_id! : restored[0].id;
         setActiveId(active);
-        setApiKey(profile.finnhub_key);
-        setDraftKey(profile.finnhub_key);
+        setApiKey(profile.market_connected ? "account:"+uid+":"+crypto.randomUUID() : "");
         setSidebarCollapsed(profile.sidebar_collapsed);
         document.documentElement.classList.toggle("dark", profile.theme !== "light");
         try { localStorage.setItem("findash-theme", profile.theme); } catch { /* unavailable */ }
@@ -173,14 +174,13 @@ export default function DashboardPage() {
   };
   const handleApiKeyCommit = async (value: string) => {
     const trimmed = value.trim();
-    if (!trimmed || trimmed === apiKey) { setDraftKey(apiKey); return; }
+    if(!trimmed&&!apiKey)return;
     try {
-      await new ApiClient({ apiKey: trimmed }).getQuote("AAPL");
-      await updateProfile(userId, { finnhub_key: trimmed });
-      setApiKey(trimmed);
-      setDraftKey(trimmed);
+      if(trimmed)await new ApiClient({ apiKey: trimmed }).getQuote("AAPL");
+      await updateProfile(userId, { finnhub_key: trimmed||null });
+      clearCache();setApiKey(trimmed?"account:"+userId+":"+crypto.randomUUID():"");setDraftKey("");
       setRefreshKey(k => k + 1);
-    } catch (error) { setDraftKey(apiKey); reportError(error); }
+    } catch (error) { setDraftKey(''); reportError(error); }
   };
   const handleSignOut = async () => {
     try {
@@ -223,10 +223,10 @@ export default function DashboardPage() {
         <div className="hidden md:block"><Sidebar dashboards={dashboards} activeDashboardId={activeId}
           collapsed={sidebarCollapsed} onToggle={handleToggleSidebar} onSelect={handleSelectDashboard}
           onCreate={handleCreateDashboard} onRename={handleRenameDashboard} onDelete={handleDeleteDashboard} /></div>
-        <main className="min-w-0 flex-1 overflow-x-hidden px-3 py-4 sm:px-4 pb-24">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div><h1 className="text-lg font-semibold">{dashboards.find(d => d.id === activeId)?.name}</h1>
-              <p className="text-xs text-[var(--text-secondary)]">Your markets, arranged your way.</p></div>
+        <main className="portfolio-desk min-w-0 flex-1 overflow-x-hidden px-3 py-4 sm:px-7 sm:py-6 pb-24">
+          <div className="desk-cover mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div><h1 className="text-2xl font-semibold tracking-tight">{dashboards.find(d => d.id === activeId)?.name}</h1>
+              <p className="text-xs text-[var(--text-secondary)]">{apiKey?"Market connection enabled":"Add a holding, then import prices to see its value."}</p></div>
             <select aria-label="Choose dashboard" value={activeId} onChange={e => handleSelectDashboard(e.target.value)}
               className="rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2 md:hidden">
               {dashboards.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -235,6 +235,7 @@ export default function DashboardPage() {
           </div>
           {saveError && <div role="alert" className="mb-4 rounded-lg border border-[var(--accent-red)] p-3 text-sm">
             {saveError} <button onClick={retrySave} className="ml-3 underline">Retry save</button></div>}
+          <PinnedResearch uid={userId}/><PriceImport/>
           <DashboardGrid key={`${activeId}-${refreshKey}`} apiKey={apiKey}
             widgets={dashboards.find(d => d.id === activeId)?.widgets ?? []} onWidgetsChange={handleWidgetsChange} />
         </main>

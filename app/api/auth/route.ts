@@ -7,11 +7,13 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 export async function GET(request: NextRequest) {
+  if(process.env.NEXT_PUBLIC_GUEST_ONLY==="true")return json(null);
   if (!isDatabaseConfigured()) return json({ error: "Connect Neon Postgres to this Vercel project, then redeploy. DATABASE_URL is missing." }, 503);
   try { return json(await sessionFromToken(request.cookies.get(SESSION_COOKIE)?.value)); }
   catch { return json({ error: "Database unavailable. Please retry in a moment or check the project's database connection." }, 503); }
 }
 export async function POST(request: NextRequest) {
+  if(process.env.NEXT_PUBLIC_GUEST_ONLY==="true")return json({error:"Accounts are disabled in this preview."},403);
   try {
     assertSameOrigin(request);
     const raw = await request.text();
@@ -33,7 +35,7 @@ export async function POST(request: NextRequest) {
       const id = randomUUID();
       await sql.transaction([
         sql.query("INSERT INTO findash_users (id,email,password_hash) VALUES ($1,$2,$3)", [id,email,hash]),
-        sql.query("INSERT INTO findash_profiles (id) VALUES ($1)", [id]),
+        sql.query("INSERT INTO findash_profiles (id,theme) VALUES ($1,'light')", [id]),
       ]);
       user = { id,email,password_hash:hash };
     } else if (!user || !await checkPassword(password, String(user.password_hash))) {
@@ -58,7 +60,7 @@ export async function DELETE(request: NextRequest) {
   try {
     assertSameOrigin(request);
     const token = request.cookies.get(SESSION_COOKIE)?.value;
-    if (token) await (await getDatabase()).query("DELETE FROM findash_sessions WHERE token_hash=$1", [tokenHash(token)]);
+    if (token && process.env.NEXT_PUBLIC_GUEST_ONLY!=="true") await (await getDatabase()).query("DELETE FROM findash_sessions WHERE token_hash=$1", [tokenHash(token)]);
     const response = json({ ok:true });
     response.cookies.set(SESSION_COOKIE,"",{ httpOnly:true,sameSite:"lax",path:"/",maxAge:0 });
     return response;

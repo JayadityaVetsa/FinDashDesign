@@ -1,0 +1,29 @@
+PGlite · 100,000 synthetic runs / 1,000 owners. Times are local only.
+
+Before
+Limit  (cost=1889.16..1889.19 rows=10 width=12) (actual time=48.124..48.310 rows=10.00 loops=1)
+  Buffers: shared hit=637
+  ->  Sort  (cost=1889.16..1889.41 rows=100 width=12) (actual time=48.100..48.169 rows=10.00 loops=1)
+        Sort Key: created_at DESC
+        Sort Method: top-N heapsort  Memory: 17kB
+        Buffers: shared hit=637
+        ->  Seq Scan on analysis_run  (cost=0.00..1887.00 rows=100 width=12) (actual time=0.248..45.775 rows=100.00 loops=1)
+              Filter: (owner_id = 'user-42'::text)
+              Rows Removed by Filter: 99900
+              Buffers: shared hit=637
+Planning:
+  Buffers: shared hit=32
+Planning Time: 1.115 ms
+Execution Time: 49.302 ms
+
+After
+Limit  (cost=0.42..38.19 rows=10 width=12) (actual time=0.455..0.562 rows=10.00 loops=1)
+  Buffers: shared hit=10 read=3
+  ->  Index Scan using analysis_owner_time on analysis_run  (cost=0.42..378.11 rows=100 width=12) (actual time=0.442..0.503 rows=10.00 loops=1)
+        Index Cond: (owner_id = 'user-42'::text)
+        Index Searches: 1
+        Buffers: shared hit=10 read=3
+Planning:
+  Buffers: shared hit=18 read=1
+Planning Time: 0.685 ms
+Execution Time: 0.651 ms

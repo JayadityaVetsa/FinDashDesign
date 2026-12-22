@@ -3,7 +3,7 @@ const themeInitScript = `
   (function () {
     try {
       var stored = localStorage.getItem("findash-theme");
-      var theme = stored ? stored : "dark";
+      var theme = stored ? stored : "light";
       if (theme === "dark") {
         document.documentElement.classList.add("dark");
       } else {

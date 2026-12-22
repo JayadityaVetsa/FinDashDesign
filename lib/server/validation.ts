@@ -26,6 +26,8 @@ export function holdings(value: unknown): Holding[] {
     if (!h || typeof h.id !== "string" || h.id.length > 150 || ids.has(h.id) || typeof h.ticker !== "string"
       || h.ticker.length > 30 || !Number.isFinite(h.quantity) || h.quantity < 0 || !Number.isFinite(h.avgCost) || h.avgCost < 0)
       throw new Error("Invalid holding.");
+    if(h.manualPrice!==undefined&&(!Number.isFinite(h.manualPrice)||h.manualPrice<=0||typeof h.pricedOn!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(h.pricedOn)||!Number.isFinite(Date.parse(h.pricedOn))||new Date(h.pricedOn).toISOString().slice(0,10)!==h.pricedOn||Date.parse(h.pricedOn)>Date.now()))throw Error("Invalid manual price.");
+    if(h.alertAbove!==undefined&&(!Number.isFinite(h.alertAbove)||h.alertAbove<=0))throw Error("Invalid threshold.");
     ids.add(h.id);
   }
   return value;

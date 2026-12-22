@@ -28,7 +28,7 @@ export async function createSession(userId: string) {
   return token;
 }
 export async function sessionFromToken(token?: string): Promise<Session | null> {
-  if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
+  if (process.env.NEXT_PUBLIC_GUEST_ONLY==="true" || !token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const sql = await getDatabase();
   const rows = await sql.query(`SELECT u.id,u.email FROM findash_sessions s JOIN findash_users u ON u.id=s.user_id
     WHERE s.token_hash=$1 AND s.expires_at>$2`, [tokenHash(token), Date.now()]);

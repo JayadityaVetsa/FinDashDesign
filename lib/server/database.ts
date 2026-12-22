@@ -1,3 +1,4 @@
+import {seal} from "./provider";
 import { neon, neonConfig, type NeonQueryFunction } from "@neondatabase/serverless";
 import { randomUUID } from "node:crypto";
 import type { StoredDashboard, UserProfile } from "../models";
@@ -31,7 +32,11 @@ export async function getUserProfile(userId: string): Promise<UserProfile> {
   const sql = await getDatabase();
   const rows = await sql.query("SELECT * FROM findash_profiles WHERE id=$1", [userId]);
   if (!rows[0]) throw new Error("Profile not found.");
-  return rows[0] as UserProfile;
+  const {finnhub_key,...profile}=rows[0];
+  if(finnhub_key&&!String(finnhub_key).startsWith("fd1.")&&/^[a-f0-9]{64}$/i.test(process.env.FINDASH_KEY_SECRET??"")){
+    await sql.query("UPDATE findash_profiles SET finnhub_key=$1 WHERE id=$2 AND finnhub_key=$3",[seal(String(finnhub_key),userId),userId,finnhub_key]);
+  }
+  return {...profile,market_connected:Boolean(finnhub_key&&/^[a-f0-9]{64}$/i.test(process.env.FINDASH_KEY_SECRET??""))} as UserProfile;
 }
 export async function listDashboards(userId: string): Promise<StoredDashboard[]> {
   const sql = await getDatabase();
@@ -45,5 +50,5 @@ export async function insertDashboard(userId: string, name: string, widgets: Wid
 }
 export async function initializeWorkspace(userId: string, seeds: { name: string; widgets: WidgetConfig[] }[], key?: string) {
   const sql = await getDatabase();
-  return await sql.query("SELECT * FROM findash_initialize_workspace($1,$2::jsonb,$3)", [userId, JSON.stringify(seeds), key ?? null]) as StoredDashboard[];
+  return await sql.query("SELECT * FROM findash_initialize_workspace($1,$2::jsonb,$3)", [userId, JSON.stringify(seeds), key ? seal(key,userId) : null]) as StoredDashboard[];
 }

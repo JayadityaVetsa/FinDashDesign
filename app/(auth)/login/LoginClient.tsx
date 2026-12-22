@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Mark from "@/components/Mark";
+import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { auth } from "@/lib/authClient";
 import { errorMessage } from "@/lib/errors";
@@ -10,50 +12,138 @@ export default function LoginPage() {
   const params = useSearchParams();
   const [registerOverride, setRegister] = useState<boolean | null>(null);
   const register = registerOverride ?? params.get("mode") === "signup";
+  const [visible, show] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     let mounted = true;
-    auth.getSession().then(session => { if (mounted && session) router.replace("/dashboard"); })
-      .catch(error => { if (mounted) setError(errorMessage(error)); });
-    return () => { mounted = false; };
+    auth
+      .getSession()
+      .then((session) => {
+        if (mounted && session) router.replace("/dashboard");
+      })
+      .catch((error) => {
+        if (mounted) setError(errorMessage(error));
+      });
+    return () => {
+      mounted = false;
+    };
   }, [router]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (loading) return;
-    setLoading(true); setError(null);
-    try { await auth.signIn(email, password, register); router.replace(register ? "/onboarding" : "/dashboard"); }
-    catch (error) { setError(errorMessage(error)); }
-    finally { setLoading(false); }
+    setLoading(true);
+    setError(null);
+    try {
+      await auth.signIn(email, password, register);
+      router.replace(register ? "/onboarding" : "/dashboard");
+    } catch (error) {
+      setError(errorMessage(error));
+      setLoading(false);
+    }
   };
-  return <main className="flex min-h-screen items-center justify-center bg-[var(--bg-primary)] px-4 py-10">
-    <div className="w-full max-w-md">
-      <Link href="/" className="mb-8 flex items-center justify-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--accent-blue)] text-xl font-bold text-white">F</span>
-        <span><span className="block text-2xl font-bold">FinDash</span><span className="text-xs text-[var(--text-secondary)]">Your financial workspace</span></span>
-      </Link>
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-7 shadow-xl">
-        <h1 className="text-xl font-semibold">{register ? "Create your account" : "Welcome back"}</h1>
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">{register ? "Build a workspace for your markets and portfolio." : "Sign in to pick up where you left off."}</p>
-        <form onSubmit={submit} className="mt-6 space-y-4">
-          <div><label htmlFor="email" className="mb-1.5 block text-sm">Email</label>
-            <input id="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-2.5 outline-none focus:border-[var(--accent-blue)]" /></div>
-          <div><label htmlFor="password" className="mb-1.5 block text-sm">Password</label>
-            <input id="password" type="password" autoComplete={register ? "new-password" : "current-password"} required minLength={10} maxLength={128}
-              value={password} onChange={e => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-2.5 outline-none focus:border-[var(--accent-blue)]" />
-            {register && <p className="mt-1 text-xs text-[var(--text-muted)]">At least 10 characters. Keep your password somewhere safe.</p>}</div>
-          {error && <p role="alert" className="rounded-lg bg-[var(--accent-red)]/10 p-3 text-sm text-[var(--accent-red)]">{error}</p>}
-          <button disabled={loading} className="w-full rounded-lg bg-[var(--accent-blue)] py-3 font-semibold text-white disabled:opacity-50">
-            {loading ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
-        </form>
-        <button type="button" disabled={loading} onClick={() => { setRegister(!register); setError(null); }} className="mt-5 w-full text-sm text-[var(--accent-blue)]">
-          {register ? "Already have an account? Sign in" : "New here? Create an account"}</button>
+
+  return (
+    <main className="entry">
+      <div className="entry-panel">
+        <Link href="/" className="entry-brand">
+          <Mark />
+          FinDash
+        </Link>
+        <div className="entry-form">
+          <h1>{register ? "Create your account" : "Welcome back"}</h1>
+          <p>
+            {register
+              ? "Save research pages, pin forecasts and track your portfolio. No market data key needed."
+              : "Sign in to open your saved research and dashboards."}
+          </p>
+          <form onSubmit={submit}>
+            <label htmlFor="email">Email address</label>
+            <input
+              id="email"
+              type="email"
+              placeholder="you@example.com"
+              autoComplete="email"
+              required
+              maxLength={254}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <label htmlFor="password">Password</label>
+            <div className="password">
+              <input
+                id="password"
+                type={visible ? "text" : "password"}
+                placeholder={
+                  register ? "Choose a password" : "Enter your password"
+                }
+                autoComplete={register ? "new-password" : "current-password"}
+                required
+                minLength={10}
+                maxLength={128}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                aria-label={visible ? "Hide password" : "Show password"}
+                onClick={() => show(!visible)}
+              >
+                {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            {register && (
+              <p className="hint">
+                {password.length < 10
+                  ? "Use at least 10 characters."
+                  : "✓ Minimum length met."}{" "}
+                Save it somewhere safe. Email reset is unavailable.
+              </p>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <button className="submit" disabled={loading}>
+              {loading
+                ? "Opening workspace…"
+                : register
+                  ? "Create account"
+                  : "Sign in"}{" "}
+              <ArrowRight size={17} />
+            </button>
+          </form>
+          <button
+            className="switch-mode"
+            disabled={loading}
+            onClick={() => {
+              setRegister(!register);
+              show(false);
+              setError(null);
+            }}
+          >
+            {register
+              ? "Already have an account? Sign in"
+              : "New here? Create an account"}
+          </button>
+          <p className="hint text-center">
+            Device pages stay here until you choose to copy them.{" "}
+            <Link className="underline" href="/privacy">
+              Privacy
+            </Link>
+          </p>
+        </div>
+        <Link className="skip" href="/">
+          <ArrowLeft size={16} />
+          Continue without an account
+        </Link>
       </div>
-      <p className="mt-5 text-center text-xs text-[var(--text-muted)]">Your workspace is saved on this FinDash server.</p>
-    </div>
-  </main>;
+      <section className="auth-art">
+        <h2>A place to think in numbers.</h2>
+        <p>
+          Read a filing, test an assumption and keep the reasoning beside your
+          forecast.
+        </p>
+      </section>
+    </main>
+  );
 }

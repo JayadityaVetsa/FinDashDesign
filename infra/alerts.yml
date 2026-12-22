@@ -1,0 +1,24 @@
+groups:
+  - name: findash
+    rules:
+      - alert: AnalyticsOffline
+        expr: up{job="analytics"} == 0
+        for: 1m
+        annotations:
+          summary: "The Java API is unavailable. Check container health and database connectivity."
+      - alert: QueueFailures
+        expr: (sum(increase(queue_errors_total[2m])) or vector(0)) + (sum(increase(outbox_errors_total[2m])) or vector(0)) > 0
+        annotations:
+          summary: "Check ElasticMQ and inspect the outbox before replaying."
+      - alert: CalculationErrors
+        expr: sum(increase(analysis_errors_total[5m])) > 0
+        annotations:
+          summary: "Inspect failed run IDs and the failed queue."
+      - alert: SourceUnavailable
+        expr: sum(increase(filing_cache_errors_total[2m])) > 0
+        annotations:
+          summary: "Redis is unavailable. Review provider request volume."
+      - alert: FailedPortfolioRuns
+        expr: analysis_failed_runs > 0
+        annotations:
+          summary: "Inspect failed runs and replay only after correcting the cause."

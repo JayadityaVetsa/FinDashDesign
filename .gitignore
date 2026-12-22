@@ -44,3 +44,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/backend/target/
+/public/runtime/
+/bench/raw/
+*.log
+/bench/retest/

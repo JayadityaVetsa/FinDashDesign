@@ -1,7 +1,7 @@
 import type { WidgetConfig } from "./widgetConfig";
-export type Holding = { id: string; ticker: string; quantity: number; avgCost: number };
+export type Holding = { id: string; ticker: string; quantity: number; avgCost: number; manualPrice?:number; pricedOn?:string; alertAbove?:number };
 export type UserProfile = {
-  id: string; finnhub_key: string | null; theme: string;
+  id: string; market_connected: boolean; theme: string;
   sidebar_collapsed: boolean; active_dashboard_id: string | null;
   onboarding_completed: boolean; portfolio_holdings: Holding[];
   created_at: string; updated_at: string;

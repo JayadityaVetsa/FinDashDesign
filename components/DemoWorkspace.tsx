@@ -36,7 +36,7 @@ export default function DemoWorkspace() {
     <header className="border-b border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-4">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
         <Link href="/" className="text-lg font-bold">FinDash <span className="ml-2 rounded-full bg-[var(--accent-blue)]/15 px-2 py-1 text-xs font-medium text-[var(--accent-blue)]">Interactive demo</span></Link>
-        <div className="flex items-center gap-4 text-sm"><button onClick={reset}>Reset demo</button><button onClick={copy}>{copied ? "Link copied" : "Copy demo link"}</button><Link href="/login?mode=signup" className="rounded-lg bg-[var(--accent-blue)] px-4 py-2 font-semibold text-white">Create your workspace</Link></div>
+        <div className="flex items-center gap-4 text-sm"><button onClick={reset}>Reset demo</button><button onClick={copy}>{copied ? "Link copied" : "Copy demo link"}</button><Link href={process.env.NEXT_PUBLIC_GUEST_ONLY==="true"?"/":"/login?mode=signup"} className="rounded-lg bg-[var(--accent-blue)] px-4 py-2 font-semibold text-white">{process.env.NEXT_PUBLIC_GUEST_ONLY==="true"?"Open research":"Create your workspace"}</Link></div>
       </div>
     </header>
     <main className="mx-auto max-w-7xl px-3 pb-24 pt-6 sm:px-6">

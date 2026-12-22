@@ -29,14 +29,14 @@ export default function WidgetBase({
       {/* Header with drag handle */}
       <div className="widget-handle flex items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
         <div className="flex items-center gap-2">
-          <GripVertical className="h-3.5 w-3.5 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-50" />
+          <GripVertical className="h-3.5 w-3.5 text-[var(--text-muted)] opacity-60 transition-opacity group-hover:opacity-100" />
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
             {title}
           </h3>
         </div>
         <div
           className={`flex items-center gap-1 transition-opacity ${
-            showActions ? "opacity-100" : "opacity-0"
+            showActions ? "opacity-100" : "opacity-70"
           }`}
         >
           {onSettings && (

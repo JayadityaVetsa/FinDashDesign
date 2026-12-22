@@ -1,0 +1,182 @@
+[
+  {
+    "ticker": "AAPL",
+    "name": "Apple",
+    "sector": "Technology",
+    "year": 2024,
+    "end": "2024-09-28",
+    "cik": "320193",
+    "accession": "000032019324000123",
+    "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm",
+    "sales": [
+      394328,
+      383285,
+      391035
+    ],
+    "income": 123216,
+    "unit": "USD millions",
+    "line": "Total net sales"
+  },
+  {
+    "ticker": "MSFT",
+    "name": "Microsoft",
+    "sector": "Software",
+    "year": 2024,
+    "end": "2024-06-30",
+    "cik": "789019",
+    "accession": "000095017024087843",
+    "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017024087843/msft-20240630.htm",
+    "sales": [
+      198270,
+      211915,
+      245122
+    ],
+    "income": 109433,
+    "unit": "USD millions",
+    "line": "Total revenue"
+  },
+  {
+    "ticker": "GOOGL",
+    "name": "Alphabet",
+    "sector": "Communication",
+    "year": 2024,
+    "end": "2024-12-31",
+    "cik": "1652044",
+    "accession": "000165204425000014",
+    "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204425000014/goog-20241231.htm",
+    "sales": [
+      282836,
+      307394,
+      350018
+    ],
+    "income": 112390,
+    "unit": "USD millions",
+    "line": "Revenues"
+  },
+  {
+    "ticker": "AMZN",
+    "name": "Amazon",
+    "sector": "Retail",
+    "year": 2024,
+    "end": "2024-12-31",
+    "cik": "1018724",
+    "accession": "000101872425000004",
+    "source": "https://www.sec.gov/Archives/edgar/data/1018724/000101872425000004/amzn-20241231.htm",
+    "sales": [
+      513983,
+      574785,
+      637959
+    ],
+    "income": 68593,
+    "unit": "USD millions",
+    "line": "Net sales"
+  },
+  {
+    "ticker": "NVDA",
+    "name": "NVIDIA",
+    "sector": "Semiconductors",
+    "year": 2024,
+    "end": "2024-01-28",
+    "cik": "1045810",
+    "accession": "000104581024000029",
+    "source": "https://www.sec.gov/Archives/edgar/data/1045810/000104581024000029/nvda-20240128.htm",
+    "sales": [
+      26914,
+      26974,
+      60922
+    ],
+    "income": 32972,
+    "unit": "USD millions",
+    "line": "Total revenue"
+  },
+  {
+    "ticker": "TSLA",
+    "name": "Tesla",
+    "sector": "Automotive",
+    "year": 2024,
+    "end": "2024-12-31",
+    "cik": "1318605",
+    "accession": "000162828025003063",
+    "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828025003063/tsla-20241231.htm",
+    "sales": [
+      81462,
+      96773,
+      97690
+    ],
+    "income": 7076,
+    "unit": "USD millions",
+    "line": "Total revenues"
+  },
+  {
+    "ticker": "META",
+    "name": "Meta Platforms",
+    "sector": "Communication",
+    "year": 2024,
+    "end": "2024-12-31",
+    "cik": "1326801",
+    "accession": "000132680125000017",
+    "source": "https://www.sec.gov/Archives/edgar/data/1326801/000132680125000017/meta-20241231.htm",
+    "sales": [
+      116609,
+      134902,
+      164501
+    ],
+    "income": 69380,
+    "unit": "USD millions",
+    "line": "Total revenue"
+  },
+  {
+    "ticker": "JNJ",
+    "name": "Johnson & Johnson",
+    "sector": "Healthcare",
+    "year": 2024,
+    "end": "2024-12-29",
+    "cik": "200406",
+    "accession": "000020040625000038",
+    "source": "https://www.sec.gov/Archives/edgar/data/200406/000020040625000038/jnj-20241229.htm",
+    "sales": [
+      79990,
+      85159,
+      88821
+    ],
+    "income": null,
+    "unit": "USD millions",
+    "line": "Worldwide sales"
+  },
+  {
+    "ticker": "CVX",
+    "name": "Chevron",
+    "sector": "Energy",
+    "year": 2024,
+    "end": "2024-12-31",
+    "cik": "93410",
+    "accession": "000009341025000009",
+    "source": "https://www.sec.gov/Archives/edgar/data/93410/000009341025000009/cvx-20241231.htm",
+    "sales": [
+      235717,
+      196913,
+      193414
+    ],
+    "income": null,
+    "unit": "USD millions",
+    "line": "Sales and other operating revenues"
+  },
+  {
+    "ticker": "KO",
+    "name": "Coca-Cola",
+    "sector": "Beverages",
+    "year": 2024,
+    "end": "2024-12-31",
+    "cik": "21344",
+    "accession": "000002134425000011",
+    "source": "https://www.sec.gov/Archives/edgar/data/21344/000002134425000011/ko-20241231.htm",
+    "sales": [
+      43004,
+      45754,
+      47061
+    ],
+    "income": null,
+    "unit": "USD millions",
+    "line": "Net operating revenues"
+  }
+]

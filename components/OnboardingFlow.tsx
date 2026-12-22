@@ -1,256 +1,193 @@
 "use client";
-
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState } from "react";
-import { Check, ExternalLink, ArrowRight } from "lucide-react";
-import { ApiClient } from "@/lib/apiClient";
-import { WIDGET_PRESETS } from "@/lib/widgetConfig";
 import { createPresetDashboard } from "@/lib/widgetConfig";
+import { seedDashboards, updateProfile } from "@/lib/data";
+import { apiRequest } from "@/lib/httpClient";
+import { CompanyPicker } from "./StockFinder";
+import { reportFor } from "@/lib/directory";
+import { library, fromTemplate, templates, type Book } from "@/lib/research";
 import { errorMessage } from "@/lib/errors";
 import {
-  seedDashboards,
-} from "@/lib/data";
-
-type OnboardingFlowProps = {
-  userId: string;
-  onComplete: () => void;
-};
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  ChartSpline,
+  Check,
+  ChevronRight,
+  Wallet,
+} from "lucide-react";
+import Mark from "./Mark";
+import { templateIcons } from "./Notebook";
 
 export default function OnboardingFlow({
   userId,
   onComplete,
-}: OnboardingFlowProps) {
-  const [step, setStep] = useState(1);
-  const [apiKey, setApiKey] = useState("");
-  const [verifying, setVerifying] = useState(false);
-  const [verifyError, setVerifyError] = useState<string | null>(null);
-  const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  /* ---------------------------------------------------------------- */
-  /*  Step 2 — verify API key                                         */
-  /* ---------------------------------------------------------------- */
-  const handleVerify = async () => {
-    if (!apiKey.trim()) {
-      setVerifyError("Please enter an API key");
-      return;
-    }
-
-    setVerifying(true);
-    setVerifyError(null);
-
+}: {
+  userId: string;
+  onComplete: () => void;
+}) {
+  const router = useRouter();
+  const [busy, working] = useState(false),
+    [error, setError] = useState("");
+  const [template, choose] = useState("");
+  const [ticker, select] = useState(library[0].ticker);
+  const company = reportFor(ticker)!;
+  async function start(portfolio = false) {
+    if (busy) return;
+    working(true);
+    setError("");
     try {
-      const client = new ApiClient({ apiKey: apiKey.trim() });
-      await client.getQuote("AAPL"); // quick validation call
-      setStep(3);
-    } catch (error: unknown) {
-      setVerifyError(errorMessage(error));
-    } finally {
-      setVerifying(false);
-    }
-  };
-
-  /* ---------------------------------------------------------------- */
-  /*  Step 3 — save the workspace atomically and finish                  */
-  /* ---------------------------------------------------------------- */
-  const handleComplete = async () => {
-    if (!selectedPreset || saving) return;
-
-    setSaving(true);
-    try {
-      setVerifyError(null);
-      await seedDashboards(userId, [createPresetDashboard(selectedPreset)], apiKey.trim());
-
-      onComplete();
-    } catch (err: unknown) {
-      console.error("Onboarding save failed:", err);
-      setVerifyError(
-        errorMessage(err)
+      const preset = createPresetDashboard("portfolio");
+      await seedDashboards(userId, [
+        {
+          name: "My portfolio",
+          widgets: preset.widgets
+            .filter((w) => w.type === "portfolio")
+            .map((w) => ({ ...w, w: 12, h: 9 })),
+        },
+      ]);
+      await updateProfile(userId, {
+        theme: document.documentElement.classList.contains("dark")
+          ? "dark"
+          : "light",
+      });
+      if (portfolio) {
+        onComplete();
+        return;
+      }
+      const { revision, book } = await apiRequest<{
+        revision: number;
+        book: Book;
+      }>("workspace?resource=research", "GET", undefined, userId);
+      const item = fromTemplate(company, template);
+      if (revision === 0)
+        await apiRequest(
+          "workspace",
+          "POST",
+          {
+            action: "research",
+            revision: 0,
+            book: { pages: [item], selected: item.id },
+          },
+          userId,
+        );
+      router.replace(
+        "/?saved=" + encodeURIComponent(revision ? book.selected : item.id),
       );
-      setSaving(false);
+    } catch (e) {
+      setError(errorMessage(e));
+      working(false);
     }
-  };
-
-  /* ---------------------------------------------------------------- */
-  /*  Render                                                           */
-  /* ---------------------------------------------------------------- */
+  }
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--bg-primary)] px-4">
-      <div className="w-full max-w-2xl">
-        {/* Logo */}
-        <div className="mb-8 flex items-center justify-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--accent-blue)] text-2xl font-bold text-white shadow-lg">
-            F
-          </div>
-          <div className="flex flex-col">
-            <h1 className="text-3xl font-bold text-[var(--text-primary)]">
-              FinDash
-            </h1>
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--text-muted)]">
-              Set up your workspace
+    <main className="welcome">
+      <section>
+        <Link href="/" className="entry-brand">
+          <Mark />
+          FinDash
+        </Link>
+        <div className="landscape">
+          <div className="scenery" />
+          <h1>
+            {template ? "Your first page" : "Where would you like to start?"}
+          </h1>
+        </div>
+        {!template ? (
+          <>
+            <p>
+              Start with one tool. You can use all three for free, without an
+              API key.
             </p>
-          </div>
-        </div>
-
-        {/* Step indicator */}
-        <div className="mb-6 flex items-center justify-center gap-2">
-          {[1, 2, 3].map((s) => (
-            <div
-              key={s}
-              className={`h-1.5 rounded-full transition-all ${
-                s === step
-                  ? "w-8 bg-[var(--accent-blue)]"
-                  : s < step
-                  ? "w-4 bg-[var(--accent-blue)]/50"
-                  : "w-4 bg-[var(--border)]"
-              }`}
-            />
-          ))}
-        </div>
-
-        {/* Step 1: Get API Key */}
-        {step === 1 && (
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-8">
-            <div className="mb-6">
-              <h2 className="text-xl font-semibold text-[var(--text-primary)]">
-                Get your free Finnhub API key
-              </h2>
-              <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                FinDash uses Finnhub to fetch real-time financial data. You&apos;ll
-                need a free API key to get started.
-              </p>
-            </div>
-            <a
-              href="https://finnhub.io/register"
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center justify-center gap-2 rounded-lg bg-[var(--accent-blue)] px-6 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            {(
+              [
+                [
+                  BookOpen,
+                  "Research a company",
+                  "Read an annual report and write your first notes.",
+                  "research",
+                ],
+                [
+                  ChartSpline,
+                  "Build a forecast",
+                  "Model five years of sales, compare scenarios and run Python.",
+                  "model",
+                ],
+                [
+                  Wallet,
+                  "Track a portfolio",
+                  "Add holdings and bring your own prices to a dashboard.",
+                  "portfolio",
+                ],
+              ] as const
+            ).map(([Icon, title, detail, id]) => (
+              <button
+                key={id}
+                className="option"
+                disabled={busy}
+                onClick={() => (id === "portfolio" ? start(true) : choose(id))}
+              >
+                <Icon />
+                <span>
+                  {title}
+                  <small>{detail}</small>
+                </span>
+                <ChevronRight size={18} />
+              </button>
+            ))}
+          </>
+        ) : (
+          <>
+            <button
+              disabled={busy}
+              className="back"
+              onClick={() => {
+                choose("");
+                setError("");
+              }}
             >
-              Register at Finnhub
-              <ExternalLink className="h-4 w-4" />
-            </a>
-            <div className="mt-6">
-              <button
-                onClick={() => setStep(2)}
-                className="text-sm text-[var(--accent-blue)] hover:underline"
-              >
-                I already have an API key →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 2: Verify API Key */}
-        {step === 2 && (
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-8">
-            <div className="mb-6">
-              <h2 className="text-xl font-semibold text-[var(--text-primary)]">
-                Enter your API key
-              </h2>
-              <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                Paste your Finnhub API key below. We&apos;ll verify it&apos;s working.
-              </p>
-            </div>
-            <div className="space-y-4">
-              <div>
-                <input
-                  type="password"
-                  value={apiKey}
-                  onChange={(e) => {
-                    setApiKey(e.target.value);
-                    setVerifyError(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleVerify();
-                  }}
-                  className="mono w-full rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-3 text-sm outline-none focus:border-[var(--accent-blue)]"
-                  placeholder="Enter Finnhub API key"
-                />
-                {verifyError && (
-                  <p className="mt-2 text-sm text-[var(--accent-red)]">
-                    {verifyError}
-                  </p>
-                )}
-                {!verifyError && (
-                  <p className="mt-2 text-xs text-[var(--text-muted)]">
-                    Your API key is saved to your private FinDash profile and
-                    sent to Finnhub to request market data.
-                  </p>
-                )}
-              </div>
-              <button
-                onClick={handleVerify}
-                disabled={verifying || !apiKey.trim()}
-                className="w-full rounded-lg bg-[var(--accent-blue)] px-6 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {verifying ? "Verifying..." : "Verify & Continue"}
-              </button>
-              <button
-                onClick={() => setStep(1)}
-                className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              >
-                ← Back
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 3: Choose Style */}
-        {step === 3 && (
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-8">
-            <div className="mb-6">
-              <h2 className="text-xl font-semibold text-[var(--text-primary)]">
-                Choose your investor style
-              </h2>
-              <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                Pick a starting preset. You can always add, remove, or rearrange
-                widgets later.
-              </p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              {Object.entries(WIDGET_PRESETS).map(([key, preset]) => (
+              <ArrowLeft size={15} />
+              Back to goals
+            </button>
+            <CompanyPicker
+              disabled={busy}
+              value={company}
+              onPick={(r) => select(r.ticker)}
+            />
+            <label>Page template</label>
+            {templates.map((t, i) => {
+              const Icon = templateIcons[i];
+              return (
                 <button
-                  key={key}
-                  onClick={() => setSelectedPreset(key)}
-                  className={`rounded-lg border p-4 text-left transition-all ${
-                    selectedPreset === key
-                      ? "border-[var(--accent-blue)] bg-[var(--accent-blue)]/10"
-                      : "border-[var(--border)] bg-[var(--bg-secondary)] hover:border-[var(--border-active)]"
-                  }`}
+                  disabled={busy}
+                  key={t.id}
+                  className="option"
+                  aria-pressed={template === t.id}
+                  onClick={() => choose(t.id)}
                 >
-                  <div className="mb-2 flex items-center justify-between">
-                    <h3 className="font-semibold text-[var(--text-primary)]">
-                      {preset.name}
-                    </h3>
-                    {selectedPreset === key && (
-                      <Check className="h-5 w-5 text-[var(--accent-blue)]" />
-                    )}
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    {preset.description}
-                  </p>
+                  <Icon />
+                  <span>
+                    {t.label}
+                    <small>{t.detail}</small>
+                  </span>
+                  {template === t.id && <Check size={18} />}
                 </button>
-              ))}
-            </div>
-            {verifyError && <p role="alert" className="mt-4 text-sm text-[var(--accent-red)]">{verifyError}</p>}
-            <div className="mt-6 flex items-center justify-between">
-              <button
-                onClick={() => setStep(2)}
-                className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              >
-                ← Back
-              </button>
-              <button
-                onClick={handleComplete}
-                disabled={!selectedPreset || saving}
-                className="flex items-center gap-2 rounded-lg bg-[var(--accent-blue)] px-6 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {saving ? "Saving..." : "Complete Setup"}
-                {!saving && <ArrowRight className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
+              );
+            })}
+            <button className="submit" disabled={busy} onClick={() => start()}>
+              Create {company.name} page <ArrowRight size={18} />
+            </button>
+          </>
         )}
-      </div>
-    </div>
+        {busy && <p role="status">Preparing your workspace…</p>}
+        {error && <p role="alert">{error}</p>}
+        <p className="text-center">
+          <Link href="/" className="underline">
+            Keep exploring on this device
+          </Link>
+        </p>
+      </section>
+    </main>
   );
 }

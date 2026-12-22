@@ -1,0 +1,6 @@
+{"mode":"cold","users":50,"trial":1,"requests":50,"rps":151.75533882869766,"errors":0,"p95":231.595755,"hits":35,"shared":14,"sourceReads":1}
+{"mode":"warm","users":50,"trial":1,"requests":3902,"rps":483.8044357328236,"errors":0,"p95":160.66667999999999,"hits":3902,"shared":0,"sourceReads":0}
+{"mode":"cold","users":50,"trial":2,"requests":50,"rps":478.30229470308905,"errors":0,"p95":81.389585,"hits":0,"shared":49,"sourceReads":1}
+{"mode":"warm","users":50,"trial":2,"requests":3817,"rps":467.8541311961041,"errors":0,"p95":95.8648799999999,"hits":3817,"shared":0,"sourceReads":0}
+{"mode":"cold","users":50,"trial":3,"requests":50,"rps":326.4689962188361,"errors":0,"p95":67.0689,"hits":26,"shared":23,"sourceReads":1}
+{"mode":"warm","users":50,"trial":3,"requests":5929,"rps":736.9952379715858,"errors":0,"p95":29.705319999999997,"hits":5929,"shared":0,"sourceReads":0}

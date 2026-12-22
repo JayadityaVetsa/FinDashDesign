@@ -1,0 +1,138 @@
+{
+  "title": "FinDash · Local analytics",
+  "uid": "findash",
+  "schemaVersion": 40,
+  "refresh": "10s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "title": "Filing requests per second",
+      "type": "timeseries",
+      "id": 1,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "findash"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (state) (rate(filing_responses_total[2m]))"
+        }
+      ],
+      "gridPos": {
+        "w": 12,
+        "h": 9,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "title": "Completed runs per minute",
+      "type": "timeseries",
+      "id": 2,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "findash"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(analysis_completed_total[1m]))"
+        }
+      ],
+      "gridPos": {
+        "w": 12,
+        "h": 9,
+        "x": 12,
+        "y": 0
+      }
+    },
+    {
+      "title": "Database connections in use",
+      "type": "timeseries",
+      "id": 3,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "findash"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "hikaricp_connections_active"
+        }
+      ],
+      "gridPos": {
+        "w": 12,
+        "h": 9,
+        "x": 0,
+        "y": 9
+      }
+    },
+    {
+      "title": "Errors per minute",
+      "type": "timeseries",
+      "id": 4,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "findash"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (__name__) (increase({__name__=~\"analysis_errors_total|queue_errors_total|outbox_errors_total|filing_cache_errors_total\"}[1m]))"
+        }
+      ],
+      "gridPos": {
+        "w": 12,
+        "h": 9,
+        "x": 12,
+        "y": 9
+      }
+    },
+    {
+      "title": "Failed portfolio runs awaiting recovery",
+      "type": "timeseries",
+      "id": 5,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "findash"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "analysis_failed_runs"
+        }
+      ],
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 18
+      }
+    },
+    {
+      "title": "Mean connection wait (seconds)",
+      "type": "timeseries",
+      "id": 6,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "findash"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(hikaricp_connections_acquire_seconds_sum[1m]) / rate(hikaricp_connections_acquire_seconds_count[1m])"
+        }
+      ],
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 18
+      }
+    }
+  ]
+}

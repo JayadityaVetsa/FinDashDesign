@@ -1,4 +1,6 @@
-# FinDash: first-user launch plan
+# FinDash first-user launch plan
+
+> Historical dashboard beta. See the [current research workspace](README.md) for the present onboarding and feature set.
 
 Audience: students and newer investors. Status: prepared launch material; no outreach or community posts have been sent.
 

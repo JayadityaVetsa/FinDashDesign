@@ -1,3 +1,5 @@
+import {blank,validBook} from "@/lib/research";
+import {seal} from "@/lib/server/provider";
 import { NextRequest, NextResponse } from "next/server";
 import { getDatabase,getUserProfile,listDashboards,insertDashboard,initializeWorkspace } from "@/lib/server/database";
 import { assertSameOrigin,SESSION_COOKIE,sessionFromToken } from "@/lib/server/security";
@@ -23,6 +25,11 @@ export async function GET(request:NextRequest) {
   try {
     const uid = await userId(request);
     const resource = request.nextUrl.searchParams.get("resource");
+    if(resource==="research"){
+      const sql=await getDatabase();
+      const [stored]=await sql.query("SELECT book,revision FROM findash_research WHERE user_id=$1",[uid]);
+      return json(stored??{book:blank(),revision:0});
+    }
     if (resource === "profile") return json(await getUserProfile(uid));
     if (resource === "dashboards") return json(await listDashboards(uid));
     return json({ error:"Invalid resource." },400);
@@ -37,6 +44,13 @@ export async function POST(request:NextRequest) {
     const body = JSON.parse(raw);
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid request.");
     const sql = await getDatabase();
+    if(body.action==="research"){
+      if(!validBook(body.book)||!Number.isSafeInteger(body.revision)||body.revision<0)return json({error:"Invalid research page."},400);
+      const rows=body.revision===0
+        ? await sql.query("INSERT INTO findash_research(user_id,book,revision) VALUES($1,$2::jsonb,1) ON CONFLICT DO NOTHING RETURNING book,revision",[uid,JSON.stringify(body.book)])
+        : await sql.query("UPDATE findash_research SET book=$2::jsonb,revision=revision+1 WHERE user_id=$1 AND revision=$3 RETURNING book,revision",[uid,JSON.stringify(body.book),body.revision]);
+      return rows.length?json(rows[0]):json({error:"Another revision was saved. Open the latest pages or save a copy."},409);
+    }
     if (body.action === "initialize") {
       if (!Array.isArray(body.seeds) || body.seeds.length < 1 || body.seeds.length > 20) throw new Error("Invalid starter dashboards.");
       const seeds = body.seeds.map((s:{name:unknown;widgets:unknown}) => ({ name:text(s?.name),widgets:widgets(s?.widgets) }));
@@ -57,7 +71,7 @@ export async function POST(request:NextRequest) {
         const placeholder = `$${values.length+1}`;
         if (key === "theme" && (value === "dark" || value === "light")) { fields.push(`theme=${placeholder}`);values.push(value); }
         else if (key === "sidebar_collapsed" && typeof value === "boolean") { fields.push(`sidebar_collapsed=${placeholder}`);values.push(value); }
-        else if (key === "finnhub_key") { fields.push(`finnhub_key=${placeholder}`);values.push(text(value,200)); }
+        else if (key === "finnhub_key") { fields.push(`finnhub_key=${placeholder}`);values.push(value===null?null:seal(text(value,200),uid)); }
         else if (key === "portfolio_holdings") { fields.push(`portfolio_holdings=${placeholder}::jsonb`);values.push(JSON.stringify(holdings(value))); }
         else if (key === "active_dashboard_id") {
           if (!(await sql.query("SELECT id FROM findash_dashboards WHERE id=$1 AND user_id=$2",[text(value,150),uid])).length) throw new Error("Dashboard not found.");

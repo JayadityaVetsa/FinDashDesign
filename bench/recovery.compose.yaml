@@ -1,0 +1,22 @@
+name: findash-recovery
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: findash
+      POSTGRES_PASSWORD: local
+      POSTGRES_DB: postgres
+    ports: ["127.0.0.1:55435:5432"]
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U findash -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  queue:
+    image: softwaremill/elasticmq-native:1.6.15
+    ports: ["127.0.0.1:9334:9324"]
+    volumes: ["../infra/elasticmq.conf:/opt/elasticmq.conf:ro"]
+  zipkin:
+    image: openzipkin/zipkin:3
+    ports: ["127.0.0.1:19411:9411"]

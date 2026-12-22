@@ -95,12 +95,13 @@ async function fetchFinnhub<T>(
   params: Record<string, string>,
   apiKey: string
 ): Promise<T> {
-  const url = new URL(`${BASE_URL}${endpoint}`);
-  Object.entries({ ...params, token: apiKey }).forEach(([key, value]) => {
+  const proxy=apiKey.startsWith("account:");
+  const url = proxy?new URL("/api/market",location.origin):new URL(`${BASE_URL}${endpoint}`);
+  Object.entries(proxy?{...params,endpoint}:{...params,token:apiKey}).forEach(([key, value]) => {
     url.searchParams.set(key, value);
   });
 
-  const response = await fetch(url.toString(), { signal: AbortSignal.timeout(15000) });
+  const response = await fetch(url.toString(), { headers:proxy?{'X-FinDash-User':apiKey.slice(8).split(':')[0]}:undefined,signal: AbortSignal.timeout(15000) });
   
   if (response.status === 429) {
     throw new Error("RATE_LIMIT");

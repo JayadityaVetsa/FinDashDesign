@@ -12,7 +12,7 @@ const { startPostgresGateway } = require('./postgres-gateway.cjs');
 const { publicAnalyticsUrl } = require('../lib/publicAnalytics.ts');
 const { demoWidgets } = require('../lib/demoData.ts');
 let gateway;
-before(async () => { gateway = await startPostgresGateway(); process.env.DATABASE_URL = gateway.url; });
+before(async () => { process.env.FINDASH_KEY_SECRET='a'.repeat(64); gateway = await startPostgresGateway(); process.env.DATABASE_URL = gateway.url; });
 after(async () => { await gateway.close(); });
 
 test('public demo uses isolated fixtures with no provider requests; a demo-looking key stays a real credential outside demo mode', async () => {
@@ -132,4 +132,107 @@ test('passwords and session tokens are hashed; logout revokes access; CSRF is re
   await db.query('DELETE FROM findash_sessions WHERE token_hash=$1', [tokenHash(token)]);
   assert.equal(await sessionFromToken(token), null);
   assert.throws(() => assertSameOrigin(new Request('http://localhost/api/auth', { headers: { origin: 'https://attacker.example' } })));
+});
+
+const {blank,validBook,parsePrices,forecast,change,library}=require('../lib/research.ts');
+const {seal,openKey}=require('../lib/server/provider.ts');
+test("historical sources, five-year statements and incomplete reports",()=>{
+ assert.equal(library.length,10);
+ assert.equal(change(library[0]).toFixed(2),"2.02");
+ for(const report of library){
+  assert.ok(report.source.includes(report.accession));
+  assert.equal(report.sales.length,3);
+ }
+ const result=forecast(391035,{growth:5,margin:30});
+ assert.equal(result[0].revenue,410586.75);
+ assert.equal(forecast(245122,{growth:5.1,margin:44.6})[4].revenue.toFixed(1),"314337.3");
+ for(const [index,row] of result.entries()){
+  assert.equal(row.opening,index?result[index-1].cash:0);
+  assert.equal(row.cash,row.opening+row.net);
+ }
+ const book=blank();assert.equal(validBook(book),true);
+ book.pages[0].report={...book.pages[0].report,source:"javascript:alert(1)"};
+ assert.equal(validBook(book),false);
+});
+test("price imports reject duplicates, future dates and currency mismatches",()=>{
+ const header="ticker,price,date,currency\n";
+ assert.equal(parsePrices(header+"aapl,12.50,2024-01-31,USD")[0].price,12.5);
+ for(const row of ["A,0,2024-02-10,USD","A,5,2024-02-31,USD","A,5,2099-12-01,USD","A,2,2024-03-01,EUR","A,1,2024-03-01,USD\nA,2,2024-04-01,USD"])
+   assert.throws(()=>parsePrices(header+row));
+});
+test("provider credentials stay bound to the owner",()=>{
+ const value=seal("private credential","user-a");
+ assert.ok(!value.includes("private credential"));
+ assert.equal(openKey(value,"user-a"),"private credential");
+ assert.throws(()=>openKey(value,"user-b"));
+});
+
+test("research templates allow independent tasks and reject malformed saved content",()=>{
+  const {fromTemplate}=require("../lib/research.ts");
+  const a=fromTemplate(library[0],"memo");
+  const b=fromTemplate(library[0],"memo");
+  a.tasks[0].done=true;
+  assert.equal(b.tasks[0].done,false);
+  const good=page=>validBook({selected:page.id,pages:[page]});
+  assert.ok(good(a));
+  assert.equal(good({...a,archived:true}),false);
+  assert.equal(good({...a,archived:"no"}),false);
+  assert.equal(good({...a,cover:"nonsense"}),false);
+  assert.equal(good({...a,tasks:[{label:"Read",done:"yes"}]}),false);
+  assert.equal(good({...a,tasks:Array(51).fill(a.tasks[0])}),false);
+  assert.equal(good({...a,tasks:[null]}),false);
+  assert.ok(good(fromTemplate(library[1],"model")));
+  assert.equal(fromTemplate(library[1],"model").order.includes("Python"),true);
+});
+
+test("bulk issuer search, watchlist, and historical model persistence",()=>{
+ const {findCompanies,reportFor,tickerCount,modelCount}=require("../lib/directory.ts");
+ const {page}=require("../lib/research.ts");
+ assert.ok(tickerCount>9000&&modelCount>2000);
+ assert.equal(findCompanies(" $anet ")[0].ticker,"ANET");
+ assert.equal(findCompanies("Oracle")[0].ticker,"ORCL");
+ assert.equal(findCompanies("BRK.B")[0].ticker,"BRK-B");
+ const a=reportFor("anet"), o=reportFor("orcl");
+ assert.equal(a.cik,"1596532");assert.equal(o.cik,"1341439");
+ assert.ok(a.sales.length===3&&a.sales.every(x=>x>0));
+ if(a.year===2025){assert.deepEqual(a.sales,[5860.2,7003.1,9005.7]);assert.equal(a.income,3856.1)}
+ if(o.year===2026){assert.deepEqual(o.sales,[52961,57399,67357]);assert.equal(o.income,20606)}
+ const book={pages:[{...page(a),peer:"ORCL"}],selected:"ANET",tracked:[{ticker:"ORCL",price:136,date:"2025-02-12"}]};
+ assert.ok(validBook(book));
+ assert.equal(validBook({...book,tracked:[...book.tracked,...book.tracked]}),false);
+ assert.equal(validBook({...book,tracked:[{ticker:"<script>"}]}),false);
+ assert.equal(validBook({...book,tracked:[{ticker:"ORCL",price:2,date:"2025-02-29"}]}),false);
+ assert.equal(reportFor("XYZZUNVERIFIED"),undefined);
+ for(const [ticker] of require("../backend/src/main/resources/catalog.json").entries){
+   const r=reportFor(ticker);if(!r)continue;
+   assert.ok(validBook({pages:[page(r)],selected:ticker}),ticker);
+   assert.ok(r.source.includes(r.accession));
+ }
+});
+test("constant free cash flow perpetuity, sensitivity and invalid inputs",()=>{
+ const {dcf,initialValuation}=require("../lib/research.ts");
+ const c={growth:0,margin:20},a={discount:10,terminal:0,reinvest:0};
+ const v=dcf(100,c,a);
+ assert.ok(Math.abs(v.value-158)<1e-9);
+ assert.ok(dcf(100,c,{...a,discount:11}).value<v.value);
+ assert.equal(dcf(100,c,{...a,discount:5,terminal:5}),null);
+ assert.equal(dcf(100,{...c,margin:-5},a),null);
+ const book=blank();book.pages[0].valuation={...initialValuation,reinvest:101};
+ assert.equal(validBook(book),false);
+});
+
+test("legacy layouts retain their chart and new text blocks validate independently",()=>{
+ const {blockOrder}=require("../lib/research.ts");
+ const book=blank(),p=book.pages[0];
+ assert.deepEqual(blockOrder(p),["Chart","Model","Notes"]);
+ const key="Text-"+require("node:crypto").randomUUID();
+ p.layoutVersion=2;p.order=[key,"Notes"];p.texts={[key]:{title:"Risks",body:"Margins"}};
+ assert.ok(validBook(book));
+ assert.deepEqual(blockOrder(p),[key,"Notes"]);
+ p.order.push(key);
+ assert.equal(validBook(book),false);
+ p.order.pop();p.texts[key].body="x".repeat(20001);
+ assert.equal(validBook(book),false);
+ delete p.texts[key];
+ assert.equal(validBook(book),false);
 });

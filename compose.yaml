@@ -1,0 +1,56 @@
+name: findash
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: findash
+      POSTGRES_PASSWORD: local
+      POSTGRES_DB: postgres
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U findash -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server","--maxmemory","64mb","--maxmemory-policy","allkeys-lru"]
+  queue:
+    image: softwaremill/elasticmq-native:1.6.15
+    volumes: ["./infra/elasticmq.conf:/opt/elasticmq.conf:ro"]
+  analytics:
+    build: ./backend
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      BIND_ADDRESS: "0.0.0.0"
+      JDBC_URL: jdbc:postgresql://postgres:5432/postgres
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      QUEUE_URL: http://queue:9324/000000000000/analysis
+      ANALYSIS_SECRET: "${ANALYSIS_SECRET:?Use npm run stack or provide a local shared secret}"
+      SOURCE_DELAY: "${SOURCE_DELAY:-0}"
+      CACHE_ENABLED: "${CACHE_ENABLED:-true}"
+      TRACING: "true"
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+      queue: {condition: service_started}
+      zipkin: {condition: service_started}
+  zipkin:
+    image: openzipkin/zipkin:3
+    ports: ["127.0.0.1:9411:9411"]
+  prometheus:
+    image: prom/prometheus:v3.4.1
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/alerts.yml:/etc/prometheus/alerts.yml:ro
+  grafana:
+    image: grafana/grafana:12.0.2
+    ports: ["127.0.0.1:3100:3000"]
+    volumes:
+      - ./infra/grafana:/etc/grafana/provisioning:ro
+      - ./infra/dashboard.json:/var/lib/grafana/dashboards/findash.json:ro
+volumes:
+  pgdata: {}

@@ -18,7 +18,7 @@ test('production API: accounts, ownership, CRUD, restart persistence, stale tabs
   let logs = '';
   async function start() {
     server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], {
-      cwd: resolve(__dirname, '..'), env: { ...process.env, DATABASE_URL:gateway.url, APP_ORIGIN:origin, ALLOW_REGISTRATION:'true', NEXT_TELEMETRY_DISABLED:'1' },
+      cwd: resolve(__dirname, '..'), env: { ...process.env, FINDASH_KEY_SECRET:'a'.repeat(64),DATABASE_URL:gateway.url, APP_ORIGIN:origin, ALLOW_REGISTRATION:'true', NEXT_TELEMETRY_DISABLED:'1' },
       stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
     });
     server.stdout.on('data', data => { logs += data; }); server.stderr.on('data', data => { logs += data; });
@@ -38,9 +38,12 @@ test('production API: accounts, ownership, CRUD, restart persistence, stale tabs
     // Only remove the disposable directory created by this test.
     if (resolve(directory).startsWith(resolve(tmpdir()) + require('node:path').sep) && directory.includes('findash-e2e-')) rmSync(directory, { recursive: true, force: true });
   });
+  const proxyUrl = new URL(gateway.url);
+  const denied = await fetch('http://' + proxyUrl.host + '/sql', {method: 'POST', body: '{}'});
+  assert.equal(denied.status, 403);
   await start();
   const landing = await (await fetch(origin)).text();
-  assert.match(landing, /For students and newer investors/);
+  assert.match(landing, /Research/);
   assert.match(landing, /href="\/demo"/);
   assert.equal((await fetch(origin+'/demo')).status,200);
   assert.equal((await fetch(origin+'/guides/first-stock-watchlist')).status,200);
@@ -69,10 +72,22 @@ test('production API: accounts, ownership, CRUD, restart persistence, stale tabs
     'Content-Type': 'application/json', Origin: origin, Cookie: bobCookie, 'X-FinDash-User': alice.data.user.id,
   }, body: JSON.stringify({ action: 'profile', updates: { theme: 'light' } }) });
   assert.equal(staleTab.status, 403);
+  const remote=async cookie=>(await request("workspace?resource=research","GET",undefined,cookie)).data;
+  const copy=await remote(aliceCookie);
+  assert.equal(copy.revision,0);
+  copy.book.pages[0].note="Alice's private research";
+  const save={action:"research",...copy};
+  assert.equal((await request("workspace","POST",save,aliceCookie)).response.status,200);
+  assert.equal((await request("workspace","POST",save,aliceCookie)).response.status,409);
+  assert.equal((await remote(bobCookie)).book.pages[0].note,"");
+  assert.equal((await remote(aliceCookie)).book.pages[0].note,copy.book.pages[0].note);
   const widget = { id: 'quote-1', type: 'stock-quote', x: 0, y: 0, w: 4, h: 5, settings: { ticker: 'AAPL' } };
   const seeds = [{ name: 'Focused', widgets: [widget] }];
-  const initialized = await request('workspace', 'POST', { action: 'initialize', seeds, finnhubKey: 'test-key' }, aliceCookie);
+  const initialized = await request('workspace', 'POST', { action: 'initialize', seeds }, aliceCookie);
   assert.equal(initialized.response.status, 200);
+  const keyless=(await request("workspace?resource=profile","GET",undefined,aliceCookie)).data;
+  assert.equal(keyless.onboarding_completed,true);
+  assert.equal(keyless.market_connected,false);
   const board = initialized.data[0];
   const retry = await request('workspace', 'POST', { action: 'initialize', seeds, finnhubKey: 'test-key' }, aliceCookie);
   assert.deepEqual(retry.data.map(b => b.id), [board.id]);
@@ -94,6 +109,10 @@ test('production API: accounts, ownership, CRUD, restart persistence, stale tabs
   assert.equal(persisted.data.find(b => b.id === board.id).name, 'My markets');
   assert.equal(persisted.data.find(b => b.id === board.id).widgets[0].settings.ticker, 'MSFT');
   const profile = (await request('workspace?resource=profile', 'GET', undefined, aliceCookie)).data;
+  assert.equal(profile.finnhub_key,undefined);
+  assert.equal(profile.market_connected,true);
+  assert.equal((await request("workspace","POST",{action:"profile",updates:{finnhub_key:null}},aliceCookie)).response.status,200);
+  assert.equal((await request("workspace?resource=profile","GET",undefined,aliceCookie)).data.market_connected,false);
   assert.deepEqual(profile.portfolio_holdings, positions); assert.equal(profile.theme, 'light');
   await request('workspace', 'POST', { action: 'profile', updates: { portfolio_holdings: [] } }, aliceCookie);
   assert.deepEqual((await request('workspace?resource=profile', 'GET', undefined, aliceCookie)).data.portfolio_holdings, []);

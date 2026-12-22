@@ -1,0 +1,149 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: FinDash reference stack. Offline review only. Resources incur charges.
+Parameters:
+  Vpc: {Type: AWS::EC2::VPC::Id}
+  Subnets: {Type: "List<AWS::EC2::Subnet::Id>", Description: Private subnets in at least two zones with required service endpoints}
+  CallerGroup: {Type: AWS::EC2::SecurityGroup::Id}
+  Image: {Type: String, Description: Private ECR image with immutable digest}
+  AppSecretArn: {Type: String, Description: Secrets Manager secret shared with the server}
+  WebOrigin: {Type: String}
+Resources:
+  Cluster:
+    Type: AWS::ECS::Cluster
+  Workers:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: API traffic from web tier
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref CallerGroup}
+  DatabaseGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: PostgreSQL from tasks
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref Workers}
+  DbSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties: {DBSubnetGroupDescription: Private subnets, SubnetIds: !Ref Subnets}
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceClass: db.t4g.micro
+      DBSubnetGroupName: !Ref DbSubnets
+      VPCSecurityGroups: [!Ref DatabaseGroup]
+      Engine: postgres
+      AllocatedStorage: "20"
+      StorageEncrypted: true
+      PubliclyAccessible: false
+      MasterUsername: findash
+      ManageMasterUserPassword: true
+  Exports:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+  Failed:
+    Type: AWS::SQS::Queue
+    Properties: {SqsManagedSseEnabled: true, MessageRetentionPeriod: 1209600}
+  Runs:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 60
+      RedrivePolicy: {deadLetterTargetArn: !GetAtt Failed.Arn, maxReceiveCount: 4}
+  FailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{Name: QueueName, Value: !GetAtt Failed.QueueName}]
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 0
+      Period: 60
+      EvaluationPeriods: 1
+      Statistic: Maximum
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: 7}
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: "sts:AssumeRole"}
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"]
+      Policies:
+        - PolicyName: RetrieveSecrets
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: "secretsmanager:GetSecretValue"
+                Resource: [!Ref AppSecretArn, !GetAtt Database.MasterUserSecret.SecretArn]
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: "sts:AssumeRole"}
+      Policies:
+        - PolicyName: RunQueue
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ["sqs:ReceiveMessage","sqs:SendMessage","sqs:DeleteMessage"]
+                Resource: !GetAtt Runs.Arn
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: "512"
+      Memory: "1024"
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt TaskRole.Arn
+      ContainerDefinitions:
+        - Name: analytics
+          Image: !Ref Image
+          PortMappings: [{ContainerPort: 8080}]
+          Environment:
+            - {Name: BIND_ADDRESS, Value: "0.0.0.0"}
+            - {Name: APP_ORIGIN, Value: !Ref WebOrigin}
+            - {Name: CACHE_ENABLED, Value: "false"}
+            - {Name: MANAGEMENT_HEALTH_REDIS_ENABLED, Value: "false"}
+            - {Name: QUEUE_URL, Value: !Ref Runs}
+            - {Name: JDBC_URL, Value: !Sub "jdbc:postgresql://${Database.Endpoint.Address}:5432/postgres?sslmode=require"}
+          Secrets:
+            - {Name: ANALYSIS_SECRET, ValueFrom: !Ref AppSecretArn}
+            - {Name: PGPASSWORD, ValueFrom: !Sub "${Database.MasterUserSecret.SecretArn}:password::"}
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref Logs
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: analytics
+  Service:
+    Type: AWS::ECS::Service
+    Properties:
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      DesiredCount: 0
+      TaskDefinition: !Ref Task
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          SecurityGroups: [!Ref Workers]
+          Subnets: !Ref Subnets

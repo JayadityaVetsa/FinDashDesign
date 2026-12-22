@@ -7,11 +7,12 @@ export const schemaStatements = [
   )`,
   `CREATE TABLE IF NOT EXISTS findash_profiles (
     id text PRIMARY KEY REFERENCES findash_users(id) ON DELETE CASCADE,
-    finnhub_key text, theme text NOT NULL DEFAULT 'dark', sidebar_collapsed boolean NOT NULL DEFAULT false,
+    finnhub_key text, theme text NOT NULL DEFAULT 'light', sidebar_collapsed boolean NOT NULL DEFAULT false,
     active_dashboard_id text, onboarding_completed boolean NOT NULL DEFAULT false,
     portfolio_holdings jsonb NOT NULL DEFAULT '[]'::jsonb,
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
   )`,
+  `CREATE TABLE IF NOT EXISTS findash_research (user_id text PRIMARY KEY REFERENCES findash_users(id) ON DELETE CASCADE, revision integer NOT NULL, book jsonb NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS findash_dashboards (
     id text PRIMARY KEY, user_id text NOT NULL REFERENCES findash_users(id) ON DELETE CASCADE,
     name text NOT NULL, widgets jsonb NOT NULL DEFAULT '[]'::jsonb, position integer NOT NULL DEFAULT 0,
@@ -26,6 +27,7 @@ export const schemaStatements = [
   `CREATE TABLE IF NOT EXISTS findash_auth_attempts (
     email text PRIMARY KEY, count integer NOT NULL, window_start bigint NOT NULL
   )`,
+  `CREATE INDEX IF NOT EXISTS findash_attempt_expiry ON findash_auth_attempts(window_start)`,
   `CREATE OR REPLACE FUNCTION findash_initialize_workspace(uid text, seeds jsonb, api_key text DEFAULT NULL)
     RETURNS SETOF findash_dashboards LANGUAGE plpgsql SET search_path = public AS $$
     DECLARE board jsonb; idx integer := 0; active text;
@@ -45,7 +47,7 @@ export const schemaStatements = [
         SELECT 1 FROM findash_dashboards d WHERE d.id=p.active_dashboard_id AND d.user_id=uid
       ) THEN p.active_dashboard_id ELSE active END,
         finnhub_key=coalesce(api_key,p.finnhub_key),
-        onboarding_completed=CASE WHEN api_key IS NOT NULL THEN true ELSE p.onboarding_completed END,
+        onboarding_completed=true,
         updated_at=now() WHERE p.id=uid;
       RETURN QUERY SELECT d.* FROM findash_dashboards d WHERE d.user_id=uid ORDER BY d.position,d.created_at,d.id;
     END; $$`,

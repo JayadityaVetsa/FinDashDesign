@@ -9,7 +9,7 @@ import { usePortfolio } from "@/lib/UserContext";
 import type { Holding } from "@/lib/models";
 import WidgetBase from "@/components/widgets/WidgetBase";
 import ChartDeferredRender from "@/components/ChartDeferredRender";
-import { Plus } from "lucide-react";
+import { Plus,Wallet } from "lucide-react";
 
 type PortfolioTrackerProps = {
   apiKey: string;
@@ -62,12 +62,13 @@ export default function PortfolioTracker({ apiKey, onClose }: PortfolioTrackerPr
     const interval = setInterval(refresh, 60000);
     return () => { cancelled = true; clearTimeout(timer); clearInterval(interval); };
   }, [apiKey, tickerKey, refreshKey, demo]);
-  const hasAllPrices = holdings.filter(h => h.quantity > 0).every(h => prices[h.ticker.trim().toUpperCase()] > 0);
+  const displayPrices=useMemo(()=>apiKey?prices:Object.fromEntries(holdings.filter(h=>h.manualPrice).map(h=>[h.ticker.trim().toUpperCase(),h.manualPrice!])),[prices,apiKey,holdings]);
+  const hasAllPrices = holdings.filter(h => h.quantity > 0).every(h => displayPrices[h.ticker.trim().toUpperCase()] > 0);
   const portfolioData = useMemo(() => {
 
     const holdingData = holdings.map((h) => {
       const ticker = h.ticker.trim().toUpperCase();
-      const price = prices[ticker] ?? 0;
+      const price = displayPrices[ticker] ?? 0;
       const qty = Number(h.quantity) || 0;
       const avgCost = Number(h.avgCost) || 0;
       const value = price * qty;
@@ -97,7 +98,7 @@ export default function PortfolioTracker({ apiKey, onClose }: PortfolioTrackerPr
       totalPnL,
       totalPnLPercent,
     };
-  }, [holdings, prices]);
+  }, [holdings, displayPrices]);
 
   const donutData = useMemo(() => {
     return portfolioData.holdings
@@ -109,7 +110,7 @@ export default function PortfolioTracker({ apiKey, onClose }: PortfolioTrackerPr
   }, [portfolioData]);
 
   const updateHolding = (id: string, update: Partial<Holding>) => {
-    setHoldings(holdings.map(h => h.id === id ? { ...h, ...update } : h));
+    setHoldings(holdings.map(h => h.id === id ? { ...h,...(update.ticker!==undefined&&update.ticker!==h.ticker?{manualPrice:undefined,pricedOn:undefined,alertAbove:undefined}:{}), ...update } : h));
   };
 
   const addHolding = () => {
@@ -132,10 +133,26 @@ export default function PortfolioTracker({ apiKey, onClose }: PortfolioTrackerPr
       <div ref={containerRef} className="flex h-full flex-col">
         {portfolioError && <p role="alert" className="mb-2 text-xs text-[var(--accent-red)]">{portfolioError} <button onClick={retryPortfolio} className="underline">Retry save</button></p>}
         {quoteError && <p className="mb-2 text-xs text-[var(--text-secondary)]">{quoteError}</p>}
+        {!holdings.length?<form className="first-position" onSubmit={e=>{
+          e.preventDefault();
+          const fields=new FormData(e.currentTarget);
+          const price=Number(fields.get("price"));
+          setHoldings([{id:crypto.randomUUID(),ticker:String(fields.get("ticker")).trim().toUpperCase(),quantity:Number(fields.get("quantity")),avgCost:Number(fields.get("cost")),...(price>0?{manualPrice:price,pricedOn:new Date().toISOString().slice(0,10)}:{})}]);
+        }}>
+          <div className="start-holding"><Wallet size={20}/><h3>Add your first holding</h3></div>
+          <p>Enter the shares you own and what you paid per share. {apiKey?"Your connected feed will look up the price.":"You can add a price now or import it later."}</p>
+          <div className="first-fields">
+          <label>Ticker<input required name="ticker" maxLength={20} pattern={"[a-zA-Z0-9.\\-]{1,20}"} placeholder="AAPL" className="uppercase" autoComplete="off"/></label>
+          <label>Shares<input required name="quantity" type="number" min="0.00000001" max="999999999999" step="0.00000001" placeholder="10"/></label>
+          <label>Cost per share ($)<input required name="cost" type="number" step="0.00000001" min="0" max="999999999999" placeholder="150.00"/></label>
+          {!apiKey&&<label>Price today ($) · optional<input type="number" name="price" min="0.00000001" step="0.00000001" max="999999999999" placeholder="Latest price"/></label>}
+          </div>
+          <button><Plus size={16}/> Add holding</button>
+        </form>:<>
         {/* Total Value */}
         <div className="mb-3 rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] p-3">
           <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Total Value
+            {apiKey?"Total value":"Value at manual prices"} · Cost {formatCurrency(portfolioData.totalCost)}
           </div>
           <div className="tabular-nums text-2xl font-bold text-[var(--text-primary)]">
             {loading && Object.keys(prices).length === 0 ? (
@@ -164,7 +181,7 @@ export default function PortfolioTracker({ apiKey, onClose }: PortfolioTrackerPr
         </div>
 
         {/* Donut Chart */}
-        {donutData.length > 0 && containerHeight >= 300 && (
+        {hasAllPrices && donutData.length > 0 && containerHeight >= 300 && (
           <div className="mb-3 h-32 min-h-[128px]">
             <ChartDeferredRender>
               <ResponsiveContainer width="100%" height="100%" minWidth={100} minHeight={100}>
@@ -198,7 +215,6 @@ export default function PortfolioTracker({ apiKey, onClose }: PortfolioTrackerPr
 
         {/* Holdings */}
         <div className="flex-1 space-y-2 overflow-y-auto pr-1 min-h-0">
-          {holdings.length === 0 && <p className="py-4 text-center text-xs text-[var(--text-secondary)]">Add your first holding to track its value and performance.</p>}
           {portfolioData.holdings.map((h) => (
             <div
               key={h.id}
@@ -298,6 +314,7 @@ export default function PortfolioTracker({ apiKey, onClose }: PortfolioTrackerPr
             Add Holding
           </button>
         </div>
+        </>}
       </div>
     </WidgetBase>
   );

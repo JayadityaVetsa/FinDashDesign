@@ -1,0 +1,7 @@
+{"traceId":"6b2aacf04c1565ffe317aec5b1d089b5","id":"e317aec5b1d089b5","name":"fixture.submit","duration":582202}
+{"traceId":"6b2aacf04c1565ffe317aec5b1d089b5","id":"8f31142ff44fc436","parentId":"e317aec5b1d089b5","name":"portfolio.calculate","duration":415475,"error":"NullPointerException"}
+{"traceId":"6b2aacf04c1565ffe317aec5b1d089b5","id":"4f6104bed395a72c","parentId":"e317aec5b1d089b5","name":"portfolio.calculate","duration":9598,"error":"NullPointerException"}
+{"traceId":"6b2aacf04c1565ffe317aec5b1d089b5","id":"9cadb69bec3eb74a","parentId":"e317aec5b1d089b5","name":"portfolio.calculate","duration":8482,"error":"NullPointerException"}
+{"traceId":"6b2aacf04c1565ffe317aec5b1d089b5","id":"d846020126d20ceb","parentId":"e317aec5b1d089b5","name":"portfolio.calculate","duration":10206,"error":"NullPointerException"}
+{"traceId":"6b2aacf04c1565ffe317aec5b1d089b5","id":"209762d40648829c","parentId":"e317aec5b1d089b5","name":"portfolio.calculate","duration":101175}
+{"traceId":"6b2aacf04c1565ffe317aec5b1d089b5","id":"ad9c2dff064cac68","parentId":"e317aec5b1d089b5","name":"portfolio.calculate","duration":2821}
