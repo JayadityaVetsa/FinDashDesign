@@ -50,6 +50,9 @@ test('production API: accounts, ownership, CRUD, restart persistence, stale tabs
   assert.equal((await fetch(origin+'/guides/not-a-guide')).status,404);
   const sitemap = await (await fetch(origin+'/sitemap.xml')).text();
   assert.match(sitemap,/\/guides\/first-stock-watchlist/);
+  assert.ok(sitemap.includes('/revenue-growth-calculator'));
+  const calculator = await (await fetch(origin+'/revenue-growth-calculator')).text();
+  assert.ok(calculator.includes('161.05') && calculator.includes('/?company=ANET'));
   assert.doesNotMatch(sitemap,/\/dashboard/);
   const og = await fetch(origin+'/opengraph-image');
   assert.equal(og.status,200);

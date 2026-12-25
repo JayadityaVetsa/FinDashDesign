@@ -2,7 +2,7 @@
 
 **An editable financial research notebook built around company filings.** Bring a question, a ticker and a few assumptions. Keep the source report, a five-year forecast, comparisons, executable Python and your investment memo on the same page.
 
-[Open FinDash](https://fin-dash-design-ad43.vercel.app) · [Try Arista](https://fin-dash-design-ad43.vercel.app/?company=ANET) · [Try Oracle](https://fin-dash-design-ad43.vercel.app/?company=ORCL) · [Watch the walkthrough](docs/walkthrough.webm) · [Read the benchmarks](bench/README.md)
+[Open FinDash](https://fin-dash-design-ad43.vercel.app) · [Revenue growth calculator](https://fin-dash-design-ad43.vercel.app/revenue-growth-calculator) · [Try Arista](https://fin-dash-design-ad43.vercel.app/?company=ANET) · [Try Oracle](https://fin-dash-design-ad43.vercel.app/?company=ORCL) · [Watch the walkthrough](docs/walkthrough.webm) · [Read the benchmarks](bench/README.md)
 
 ![Company research page showing reported sales, a five-year forecast and editable scenario assumptions](docs/workspace.png)
 
