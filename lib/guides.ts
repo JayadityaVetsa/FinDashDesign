@@ -1,5 +1,35 @@
 export const guides = [
   {
+    slug: "how-to-write-an-investment-thesis",
+    title: "How to write an investment thesis with a stock pitch template",
+    description: "Start with a claim you can test. Use Apple’s FY2026 filing to separate evidence from assumptions, then write down what would change your mind.",
+    time: "3 min",
+    sections: [
+      {title: "Ask a question with a deadline", paragraphs: [
+        "Try this question for an investment club. Could Apple sustain 10% annual sales growth for the next five fiscal years? Write a tentative answer before moving a slider. That makes it easier to notice evidence that contradicts your first impression.",
+        "A useful template is “I expect ___ by ___ because ___. I would reconsider if ___.” Pick one measurable driver and a date to check it."
+      ]},
+      {title: "Separate the business from the headline number", paragraphs: [
+        "Open Item 8 of the linked annual report. Apple recorded $478,834 million in FY2026 sales and $416,161 million in FY2025. Divide the increase of $62,673 million by $416,161 million to get 15.06% growth.",
+        "Services sales grew from $109,158 million to $123,301 million. That $14,143 million increase accounted for about 23% of the total sales increase. Products accounted for the rest. A thesis built on services alone needs to explain what happens to product sales.",
+        "Use Cite sales in notes to keep the filing link next to the claim. Add a sentence about the driver in your own words."
+      ]},
+      {title: "Put two futures side by side", paragraphs: [
+        "The example uses flat growth rates for illustration. Multiply $478,834 million by 1.05 five times to get about $611.13 billion in FY2031. At 10% the same calculation gives $771.17 billion. The gap is roughly $160 billion.",
+        "Select Compare cases. Which products or services would have to account for that gap? Try lowering the operating margin in the faster case to test how much of the extra sales might translate into profit."
+      ]},
+      {title: "Write a conclusion that can be challenged", paragraphs: [
+        "Worked example — I would use 5% sales growth as my starting case through FY2031. Products supplied most of the FY2026 increase, so my 10% case depends on continued product demand as well as services growth. I would revisit the slower case if both categories grew by double digits in the next annual report.",
+        "The weakness in this argument is that one year provides little evidence about a five-year trend. Check prior filings and the risk factors in Item 1A. Record the strongest competing explanation and set a review date."
+      ]},
+      {title: "Prepare the pitch for review", paragraphs: [
+        "In your notebook, choose New page and Stock pitch. Replace the prompts, verify the fiscal periods and use Export page to print or save a PDF. Ask a reviewer which assumption they would change first.",
+        "This December 2026 example illustrates a research process. The growth rates are hypothetical and the exercise makes no recommendation about the stock."
+      ]},
+    ],
+    sources: [{title: "Apple FY2026 Form 10-K · Item 8, consolidated statements of operations", url:"https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm"}],
+  },
+  {
     slug: "first-stock-watchlist",
     title: "How to build your first stock watchlist",
     description: "A practical watchlist workflow for students and newer investors: follow a small set of symbols, read company information, and keep research separate from buying.",

@@ -51,6 +51,13 @@ test('production API: accounts, ownership, CRUD, restart persistence, stale tabs
   const sitemap = await (await fetch(origin+'/sitemap.xml')).text();
   assert.match(sitemap,/\/guides\/first-stock-watchlist/);
   assert.ok(sitemap.includes('/revenue-growth-calculator'));
+  assert.ok(sitemap.includes('/guides/how-to-write-an-investment-thesis'));
+  assert.ok(sitemap.includes('/stocks/orcl'));
+  const oracle = await (await fetch(origin+'/stocks/orcl')).text();
+  assert.match(oracle,/Oracle/);
+  assert.match(oracle,/company=ORCL/);
+  assert.match(oracle,/sec.gov\/Archives/);
+  assert.equal((await fetch(origin+'/stocks/unknown')).status,404);
   const calculator = await (await fetch(origin+'/revenue-growth-calculator')).text();
   assert.ok(calculator.includes('161.05') && calculator.includes('/?company=ANET'));
   assert.doesNotMatch(sitemap,/\/dashboard/);
