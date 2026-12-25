@@ -1675,3 +1675,9 @@
     font-size: 11px;
   }
 }
+
+.research .bridge label { font-size: 13px; color: var(--muted); }
+.research .bridge input {
+  display:block; background:var(--canvas); border:1px solid var(--edge);
+  border-radius:8px; padding:9px; width:100%; color:var(--ink); margin-top:6px;
+}

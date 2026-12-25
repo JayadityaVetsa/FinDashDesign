@@ -65,7 +65,16 @@ function validTextBlocks(p: Page) {
     )
   );
 }
-export type Case = { growth: number; margin: number };
+export type Case = {
+  growth: number;
+  margin: number;
+  marginConfirmed?: boolean;
+};
+export function needsMargin(r: Report, c: Case) {
+  return (
+    (r.income === null || Math.abs(r.income) > r.sales[2]) && !c.marginConfirmed
+  );
+}
 export const starter = `# Values are in USD millions. Edit and run this example.
 for year in range(1, 6):
     projected = sales * (1 + growth / 100) ** year
@@ -117,7 +126,7 @@ function validTracked(items: Tracked[]) {
 export function page(report: Report): Page {
   const margin =
     report.income === null || Math.abs(report.income) > report.sales[2]
-      ? 15
+      ? 0
       : Math.round((report.income / report.sales[2]) * 1000) / 10;
   return {
     id: report.ticker,
@@ -207,6 +216,8 @@ export function validBook(value: unknown): value is Book {
             c &&
             Number.isFinite(c.growth) &&
             Math.abs(c.growth) <= 100 &&
+            (c.marginConfirmed === undefined ||
+              typeof c.marginConfirmed === "boolean") &&
             Number.isFinite(c.margin) &&
             Math.abs(c.margin) <= 100,
         ) &&
@@ -220,12 +231,12 @@ export function validBook(value: unknown): value is Book {
     )
   );
 }
-export function forecast(sales: number, c: Case) {
+export function forecast(sales: number, c: Case, taxRate = 21) {
   let cash = 0;
   return Array.from({ length: 5 }, (_, i) => {
     const revenue = sales * (1 + c.growth / 100) ** (i + 1);
     const income = (revenue * c.margin) / 100;
-    const tax = Math.max(0, income * 0.21);
+    const tax = Math.max(0, income * (taxRate / 100));
     const net = income - tax;
     const opening = cash;
     cash += net;
@@ -313,6 +324,10 @@ export type Valuation = {
   discount: number;
   terminal: number;
   reinvest: number;
+  tax?: number;
+  cash?: number;
+  debt?: number;
+  shares?: number;
 };
 export const initialValuation: Valuation = {
   discount: 10,
@@ -330,7 +345,12 @@ export function validValuation(a: Valuation) {
     a.terminal <= 6 &&
     Number.isFinite(a.reinvest) &&
     a.reinvest >= 0 &&
-    a.reinvest <= 95
+    a.reinvest <= 95 &&
+    [a.tax, a.cash, a.debt, a.shares].every(
+      (x) => x === undefined || (Number.isFinite(x) && x >= 0 && x <= 1e12),
+    ) &&
+    (a.tax ?? 21) < 100 &&
+    (a.shares === undefined || a.shares > 0)
   );
 }
 export function dcf(sales: number, c: Case, a: Valuation) {
@@ -344,11 +364,17 @@ export function dcf(sales: number, c: Case, a: Valuation) {
     return null;
   const r = a.discount / 100,
     g = a.terminal / 100;
-  const flows = forecast(sales, c).map(({ net }, i) => {
+  const flows = forecast(sales, c, a.tax).map(({ net }, i) => {
     const cash = net * (1 - a.reinvest / 100);
     return { cash, pv: cash / (1 + r) ** (i + 1) };
   });
   const explicit = flows.reduce((sum, x) => sum + x.pv, 0);
   const perpetuity = (flows[4].pv * (1 + g)) / (r - g);
-  return { flows, explicit, perpetuity, value: explicit + perpetuity };
+  const value = explicit + perpetuity;
+  const equity =
+    a.cash !== undefined && a.debt !== undefined
+      ? value + a.cash - a.debt
+      : null;
+  const perShare = equity !== null && a.shares ? equity / a.shares : null;
+  return { flows, explicit, perpetuity, value, equity, perShare };
 }

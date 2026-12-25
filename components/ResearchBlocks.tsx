@@ -6,6 +6,7 @@ import { reportFor } from "@/lib/directory";
 import {
   change,
   forecast,
+  needsMargin,
   dollars,
   pct,
   starter,
@@ -20,7 +21,11 @@ export function Model({ page: p, update }: Props) {
     sales = p.report.sales[2];
   function edit(patch: Partial<Case>) {
     const cases: [Case, Case] = [...p.cases];
-    cases[p.active] = { ...c, ...patch };
+    cases[p.active] = {
+      ...c,
+      ...patch,
+      ...(patch.margin !== undefined && { marginConfirmed: true }),
+    };
     update({ cases });
   }
   return (
@@ -40,7 +45,11 @@ export function Model({ page: p, update }: Props) {
         <label className="control" key={k}>
           <span>
             {k === "growth" ? "Annual sales growth" : "Operating margin"}{" "}
-            <b>{c[k].toFixed(1)}%</b>
+            <b>
+              {k === "margin" && needsMargin(p.report, c)
+                ? "Set target"
+                : c[k].toFixed(1) + "%"}
+            </b>
           </span>
           <input
             type="range"
@@ -59,16 +68,22 @@ export function Model({ page: p, update }: Props) {
       ))}
       {(p.report.income === null || Math.abs(p.report.income) > sales) && (
         <small>
-          Starting margin is an illustrative 15%. Reported margin is unavailable
-          or outside the slider range.
+          Reported margin is missing or outside ±100%. Move the slider to set
+          your own target for each case.
         </small>
       )}
       <div className="estimate">
         <span>Year 5 operating income</span>
-        <strong>{dollars(forecast(sales, c)[4].income)}</strong>
+        <strong>
+          {needsMargin(p.report, c)
+            ? "—"
+            : dollars(forecast(sales, c)[4].income)}
+        </strong>
         <small>
           Other case ·{" "}
-          {dollars(forecast(sales, p.cases[1 - p.active])[4].income)}
+          {needsMargin(p.report, p.cases[1 - p.active])
+            ? "—"
+            : dollars(forecast(sales, p.cases[1 - p.active])[4].income)}
         </small>
       </div>
       <button
@@ -87,7 +102,7 @@ export function Model({ page: p, update }: Props) {
         <summary>How this works</summary>Each year, sales grow at the rate you
         choose. Operating income equals projected sales times the margin.{" "}
         {p.report.income === null || Math.abs(p.report.income) > sales
-          ? "The starting margin is an illustrative 15%."
+          ? "No historical margin is assumed."
           : "The starting margin uses reported operating income divided by sales."}{" "}
         Estimates are editable assumptions.
       </details>
@@ -343,7 +358,9 @@ export function Compare({ page: p, update }: Props) {
   );
 }
 export function Statements({ page: p }: { page: Page }) {
-  const rows = forecast(p.report.sales[2], p.cases[p.active]);
+  const rows = forecast(p.report.sales[2], p.cases[p.active], p.valuation?.tax);
+  if (needsMargin(p.report, p.cases[p.active]))
+    return <p>Set a target margin in Scenario model to project profits.</p>;
   const fields = {
     revenue: "Sales",
     income: "Operating income",
@@ -356,8 +373,9 @@ export function Statements({ page: p }: { page: Page }) {
     <>
       <p>
         A simplified five-year model in USD millions. Starts with zero cash.
-        Assumes 21% tax on positive profit, no debt or reinvestment, and all
-        earnings retained as cash. Negative cash shows a funding gap.
+        Assumes {p.valuation?.tax ?? 21}% tax on positive profit, no debt or
+        reinvestment, and all earnings retained as cash. Negative cash shows a
+        funding gap.
       </p>
       <div className="sheet">
         <table>
@@ -405,10 +423,14 @@ export function Statements({ page: p }: { page: Page }) {
                     {[-2, 0, 2].map((j) => (
                       <td key={j}>
                         {dollars(
-                          forecast(p.report.sales[2], {
-                            growth,
-                            margin: c.margin + j,
-                          })[4].net,
+                          forecast(
+                            p.report.sales[2],
+                            {
+                              growth,
+                              margin: c.margin + j,
+                            },
+                            p.valuation?.tax,
+                          )[4].net,
                         )}
                       </td>
                     ))}
@@ -426,7 +448,8 @@ export function Python({ page: p, update }: Props) {
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   const ctrl = useRef<AbortController | null>(null);
-  const inputs = { sales: p.report.sales[2], ...p.cases[p.active] };
+  const { growth, margin } = p.cases[p.active];
+  const inputs = { sales: p.report.sales[2], growth, margin };
   const input = JSON.stringify(inputs);
   useEffect(() => () => ctrl.current?.abort(), []);
   async function execute() {
