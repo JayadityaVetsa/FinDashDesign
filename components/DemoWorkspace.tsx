@@ -29,7 +29,7 @@ export default function DemoWorkspace() {
     setResetKey(k => k + 1);
   };
   const copy = async () => {
-    try { await navigator.clipboard.writeText(`${window.location.origin}/demo`); setCopied(true); }
+    try { await navigator.clipboard.writeText(`${window.location.origin}/demo/portfolio`); setCopied(true); }
     catch { setCopied(false); }
   };
   return <div className="min-h-screen bg-[var(--bg-primary)]">

@@ -80,6 +80,62 @@ async function checkGuestMode() {
     await page.reload();
     await page.waitForSelector("fieldset:not([disabled])");
     assert.equal(await note.inputValue(), "Private browser draft");
+    await page.getByRole("button", { name: "Start guided research" }).click();
+    await page.getByRole("button", { name: "Cite sales in notes" }).click();
+    assert.match(
+      await note.inputValue(),
+      /Private browser draft[\s\S]*478,834M.*sec.gov/,
+    );
+    await page.getByLabel("Export page", { exact: true }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByText("Markdown report", { exact: true }).click(),
+    ]);
+    assert.match(
+      require("node:fs").readFileSync(await download.path(), "utf8"),
+      /Private browser draft/,
+    );
+    await page.emulateMedia({ media: "print" });
+    await page.evaluate(() => {
+      window.print = () => {
+        const report = document.getElementById("research-print");
+        document.body.dataset.printCheck = JSON.stringify({
+          text: report?.innerText,
+          visible: !!report?.offsetHeight,
+          notebookHidden: !document.querySelector(".research")?.offsetHeight,
+        });
+      };
+    });
+    await page.getByLabel("Export page", { exact: true }).click();
+    await page.getByText("Print report / Save as PDF").click();
+    const printed = await page.evaluate(() => JSON.parse(document.body.dataset.printCheck));
+    assert.match(printed.text, /Private browser draft/);
+    assert.ok(printed.visible && printed.notebookHidden);
+    await page.emulateMedia({ media: "screen" });
+    await page.goto(origin + "/demo");
+    await page.waitForSelector("fieldset:not([disabled])");
+    assert.match(await note.inputValue(), /Example thesis/);
+    await page.getByLabel("Excess cash", { exact: false }).fill("100");
+    await page.getByLabel("Debt ($M)").fill("25");
+    await page.getByLabel("Diluted shares (M)").fill("10");
+    await page.getByText(/Implied value per share/).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page
+      .getByRole("button", { name: "Edit assumptions", exact: true })
+      .click();
+    const sheet = page.getByRole("dialog", { name: "Edit assumptions" });
+    await sheet.getByRole("slider").first().press("ArrowRight");
+    await sheet.getByText("5.1%").waitFor();
+    await page.screenshot({ path: "data/research-demo-mobile.png" });
+    await sheet.getByRole("button", { name: "Done" }).click();
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      390,
+    );
+    await page.goto(origin);
+    await page.waitForSelector("fieldset:not([disabled])");
+    assert.match(await note.inputValue(), /Private browser draft/);
+    await page.setViewportSize({ width: 1366, height: 910 });
     await page.getByTitle("Switch to dark mode").click();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(350);

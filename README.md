@@ -1,10 +1,12 @@
 # FinDash
 
-**An editable financial research notebook built around company filings.** Bring a question, a ticker and a few assumptions. Keep the source report, a five-year forecast, comparisons, executable Python and your investment memo on the same page.
+**Your free workspace for stock research.** Bring a question, a ticker and a few assumptions. Keep the source report, a five-year forecast, comparisons, executable Python and your investment memo on the same page.
 
 [Open FinDash](https://fin-dash-design-ad43.vercel.app) · [Revenue growth calculator](https://fin-dash-design-ad43.vercel.app/revenue-growth-calculator) · [Try Arista](https://fin-dash-design-ad43.vercel.app/?company=ANET) · [Try Oracle](https://fin-dash-design-ad43.vercel.app/?company=ORCL) · [Watch the walkthrough](docs/walkthrough.webm) · [Read the benchmarks](bench/README.md)
 
 ![Company research page showing reported sales, a five-year forecast and editable scenario assumptions](docs/workspace.png)
+
+Practice a stock pitch in the [interactive demo](https://fin-dash-design-ad43.vercel.app/demo). It uses separate browser storage. In your notebook, choose **New page → Stock pitch**, cite the filing, compare cases and use **Export page** for print/PDF, Markdown, CSV or the full page JSON. Review notes before sharing. The [sample portfolio](https://fin-dash-design-ad43.vercel.app/demo/portfolio) remains available.
 
 ## Start with a question
 
@@ -51,7 +53,7 @@ flowchart TB
 | Decision | Why it fits | Trade-off |
 | --- | --- | --- |
 | [One shared filing catalog](docs/catalog.md) | A batch job joins issuers by CIK and selects comparable annual facts from a single filing. Search and scenario edits avoid a network request per keystroke. Java and TypeScript read the same artifact. | The catalog is a dated snapshot. Refreshing it requires a new build. |
-| [Browser-side models](lib/research.ts) | The active case drives the chart, simplified statements and DCF. A saved page retains its input snapshot so another filing cannot silently rewrite an old thesis. | Client-side calculations are illustrative. The DCF estimates enterprise value before the equity bridge. |
+| [Browser-side models](lib/research.ts) | The active case drives the chart, simplified statements and DCF. A saved page retains its input snapshot so another filing cannot silently rewrite an old thesis. | Client-side calculations are illustrative. The optional equity bridge uses your cash, debt and diluted share inputs. Other claims are excluded. |
 | [Pyodide in a disposable worker](lib/python.ts) | Users can inspect a model in Python without running arbitrary code on the web server. The worker has bounded output and a stop control. | The first run downloads a runtime. Computation uses the visitor’s CPU and memory. |
 | [Next.js and PostgreSQL](app/api/workspace/route.ts) | The web layer owns sessions, dashboards and notebooks. A versioned JSON document preserves block order. A conditional update detects concurrent edits and returns a conflict to a stale tab. | Whole-book writes favor small private notebooks. There is no simultaneous collaborative editor. |
 | [One Spring Boot service](backend/src/main/java/dev/findash) | The API, dispatcher and consumer share a deployment. Dependency injection keeps valuation, gain and allocation strategies independently testable. Decimal arithmetic preserves portfolio precision. | The worker and API scale together. The interactive notebook remains usable while analytics is offline. |

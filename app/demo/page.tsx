@@ -1,8 +1,10 @@
-import type { Metadata } from "next";
-import DemoWorkspace from "@/components/DemoWorkspace";
-export const metadata: Metadata = {
-  title: "Try the interactive financial dashboard demo",
-  description: "Build a sample watchlist and explore portfolio widgets without an account or API key. A hands-on introduction for students and newer investors.",
+import Research from "@/components/Research";
+export const metadata = {
+  title: "Interactive stock research demo",
+  description:
+    "Practice a stock pitch with Apple’s SEC filing, two editable forecasts and a printable research report.",
   alternates: { canonical: "/demo" },
 };
-export default function DemoPage() { return <DemoWorkspace />; }
+export default function DemoPage() {
+  return <Research demo />;
+}
