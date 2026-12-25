@@ -287,6 +287,12 @@ export const templates = [
     order: ["Model", "Notes"],
   },
   {
+    id: "pitch",
+    label: "Stock pitch",
+    detail: "Test a thesis, value two cases and export your pitch.",
+    order: ["Model", "Notes", "Valuation", "Compare", "Checklist"],
+  },
+  {
     id: "memo",
     label: "Investment memo",
     detail: "Compare a peer and work through a checklist.",
@@ -310,6 +316,17 @@ export function fromTemplate(report: Report, templateId: string): Page {
   next.order = [...template.order];
   if (template.id !== "research")
     next.title = report.name + " · " + template.label;
+  if (template.id === "pitch") {
+    next.note =
+      "Thesis — What might the market be missing?\n\nEvidence — Cite the filing and explain the driver.\n\nCatalyst — What could change and when?\n\nDownside — What would disprove your thesis?";
+    next.tasks = [
+      "Verify the filing and fiscal year",
+      "Explain the gap between both cases",
+      "Check the peer and downside risk",
+      "Export the pitch for review",
+    ].map((label) => ({ label, done: false }));
+    next.cover = "coast";
+  }
   if (template.id === "memo") {
     next.note =
       "Investment thesis\n\nEvidence from the filing\n\nRisks and open questions\n";

@@ -24,7 +24,7 @@ import {
   type Page,
   type Report,
 } from "@/lib/research";
-export const templateIcons = [BookOpen, ClipboardList, ChartSpline];
+export const templateIcons = [BookOpen, Star, ClipboardList, ChartSpline];
 
 export function CompanyTile({ report }: { report: Report }) {
   const colors = [
