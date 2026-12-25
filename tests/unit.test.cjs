@@ -276,3 +276,15 @@ test("missing and extreme margins need explicit input per case even on legacy pa
     assert.equal(researchReport(p).cases[1].value,null);
   }
 });
+
+test("blog calculators reproduce the examples and flag misleading inputs", () => {
+  const {calculators} = require("../app/blog/calculators.ts");
+  const result = slug => calculators[slug].result;
+  assert.match(result("how-to-calculate-free-cash-flow")([145097,9041]), /136,056/);
+  assert.match(result("how-to-calculate-free-cash-flow")([145097,-9041]), /positive/);
+  assert.match(result("what-is-a-good-pe-ratio")([60,3]), /20×/);
+  assert.match(result("what-is-a-good-pe-ratio")([60,0]), /not meaningful/);
+  assert.match(result("how-to-calculate-cagr")([80,125,3]), /16.04%/);
+  assert.match(result("how-to-calculate-cagr")([0,125,3]), /positive/);
+  assert.match(result("gross-margin-vs-operating-margin")([120,66,42]), /45%.*10%/);
+});

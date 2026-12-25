@@ -1,3 +1,4 @@
+import Example from "../Example";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PublicHeader, PublicFooter } from "@/components/PublicShell";
@@ -79,7 +80,7 @@ export default async function Article(props: Props) {
           <p className="my-9 border-l-4 border-[var(--accent-blue)] pl-5 text-xl leading-8">
             {answer}
           </p>
-          {sections.map(([heading, ...paragraphs]) => (
+          {sections.map(([heading, ...paragraphs], index) => (
             <section key={heading} className="my-10">
               <h2 className="text-2xl font-semibold tracking-tight">
                 {heading}
@@ -92,6 +93,10 @@ export default async function Article(props: Props) {
                   {text}
                 </p>
               ))}
+              {index ===
+                (post.slug === "how-to-calculate-free-cash-flow" ? 1 : 0) && (
+                <Example slug={post.slug} />
+              )}
             </section>
           ))}
           <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-6">
