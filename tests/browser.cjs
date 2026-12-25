@@ -96,7 +96,10 @@ async function main() {
       .waitFor();
     await stocks
       .locator("#block-Valuation")
-      .screenshot({ path: "data/dcf.png" });
+      .screenshot({
+        path: "data/dcf.png",
+        style: ".research > header { visibility: hidden }",
+      });
     await stockButton("Find a company").click();
     await lookup.fill("ORCL");
     await stockButton("Track ORCL").click();
@@ -229,9 +232,11 @@ async function main() {
     });
     await p.reload();
     await ready();
+    await p.getByText(/New filing · FY 2026 sales/).waitFor();
+    await p.getByText(/case from FY 2023 projects/).waitFor();
     await p.getByText("What changed?", { exact: true }).click();
     await button("Check snapshot").click();
-    const copy = p.getByRole("button", { name: /Compare 2026 sales/ });
+    const copy = p.getByRole("button", { name: /Open FY 2026 in a copy/ });
     await copy.waitFor();
     await p
       .getByText(/FY 2023 snapshot/)

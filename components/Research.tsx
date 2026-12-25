@@ -1,5 +1,6 @@
 "use client";
 import ResearchExport from "./ResearchExport";
+import { track } from "@vercel/analytics";
 import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import {
@@ -42,10 +43,16 @@ import {
   X,
 } from "lucide-react";
 import { StockFinder } from "./StockFinder";
-import { reportFor, tickerCount, symbolOf } from "@/lib/directory";
+import {
+  reportFor,
+  coverageEnd,
+  modelCount,
+  tickerCount,
+  symbolOf,
+} from "@/lib/directory";
 import ValuationBlock from "./ValuationBlock";
 import ReorderGrip, { reorder } from "./ReorderGrip";
-import { blockOrder } from "@/lib/research";
+import { blockOrder, fromTemplate, needsMargin } from "@/lib/research";
 import Mark from "./Mark";
 import { Checklist, CompanyTile, NewPage, Guide } from "./Notebook";
 import ThemeToggle from "./ThemeToggle";
@@ -88,19 +95,42 @@ const titles = {
   Compare: "Peer comparison",
   Statements: "Financial statements",
 };
-const preview = process.env.NEXT_PUBLIC_GUEST_ONLY === "true";
-const localKey = "findash-research-guest-v1";
+const introKey = "findash-intro-v1";
 const starterSet = library.slice(0, 5).map((c) => reportFor(c.ticker) ?? c);
 type Sync = { book: Book; revision: number };
-export default function Research() {
+function startDemo(): Book {
+  const example = fromTemplate(reportFor("AAPL")!, "pitch");
+  example.note =
+    "Example thesis\nSales could grow more slowly than last year. Compare 5% annual growth with 10% and check what each implies for year five.\n\nEvidence\nCheck product and services sales in the linked 10-K. Which explains more of the change?\n\nRisk\nWhat happens if the operating margin falls by two points?";
+  return { pages: [example], selected: example.id };
+}
+
+export default function Research({ demo = false }: { demo?: boolean }) {
+  const preview = demo || process.env.NEXT_PUBLIC_GUEST_ONLY === "true";
+  const localKey = demo
+    ? "findash-research-demo-v1"
+    : "findash-research-guest-v1";
+  const assumptions = useRef<HTMLDialogElement>(null);
   const exportDialog = useRef<HTMLDialogElement>(null);
+  const [intro, setIntro] = useState(true);
+  const [guided, setGuided] = useState(demo);
+  const [progress, setProgress] = useState<Record<string, string[]>>({});
+  const recorded = useRef(new Set<string>());
+  function mark(event: string) {
+    const key = p.id + "/" + event;
+    if (recorded.current.has(key)) return;
+    recorded.current.add(key);
+    setProgress((old) => ({ ...old, [p.id]: [...(old[p.id] ?? []), event] }));
+    if (!demo && !scope && process.env.NEXT_PUBLIC_VERCEL_ENV === "production")
+      track(event);
+  }
   const newPage = useRef<HTMLDialogElement>(null),
     guide = useRef<HTMLDialogElement>(null),
     styleDialog = useRef<HTMLDialogElement>(null),
     accountDialog = useRef<HTMLDialogElement>(null);
   const [collapsed, collapse] = useState(false);
   const [renaming, rename] = useState(false);
-  const [book, setBook] = useState<Book>(blank);
+  const [book, setBook] = useState<Book>(demo ? startDemo : blank);
   const [scope, setScope] = useState("");
   const [revision, setRevision] = useState(0);
   const [uid, setUid] = useState("");
@@ -129,10 +159,28 @@ export default function Research() {
   const [storageIssue, setStorageIssue] = useState(false);
   const [checked, setChecked] = useState<{ id: string; at: string }>();
   const checkSequence = useRef(0);
-  const [incoming, setIncoming] = useState<Report | null>(null);
+  const [checkedReport, setIncoming] = useState<Report | null>(null);
   const p = book.pages.find((x) => x.id === book.selected)!,
     r = p.report;
   const layout = blockOrder(p);
+  const bundled = reportFor(r.ticker);
+  const incoming =
+    checkedReport?.ticker === r.ticker
+      ? checkedReport
+      : bundled && bundled.end > r.end && bundled.accession !== r.accession
+        ? bundled
+        : null;
+  const yearsElapsed = incoming ? incoming.year - r.year : 0;
+  const expectedSales =
+    r.sales[2] * (1 + p.cases[p.active].growth / 100) ** yearsElapsed;
+  const done = progress[p.id] ?? [];
+  const steps = [
+    ["filing_opened", "Read filing"],
+    ["forecast_modified", "Edit assumptions"],
+    ["scenarios_compared", "Compare cases"],
+    ["thesis_started", "Write thesis"],
+    ["export_requested", "Export"],
+  ];
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -162,7 +210,8 @@ export default function Research() {
           setQuery(symbolOf(symbol));
           search.current?.showModal();
         }
-        const start = validBook(data) ? data : blank();
+        setIntro(demo || (!restoring && !localStorage.getItem(introKey)));
+        const start = validBook(data) ? data : demo ? startDemo() : blank();
         if (company) {
           if (
             !start.pages.some((x) => x.id === company.ticker) &&
@@ -254,7 +303,7 @@ export default function Research() {
       cancelAnimationFrame(frame);
       window.removeEventListener("keydown", keys);
     };
-  }, []);
+  }, [demo, localKey, preview]);
   useEffect(() => {
     if (!ready) return;
     if (
@@ -274,7 +323,7 @@ export default function Research() {
     } catch {
       queueMicrotask(() => setStorageIssue(true));
     }
-  }, [book, ready, scope, dirty, revision]);
+  }, [book, ready, scope, dirty, revision, localKey, preview]);
   useEffect(() => {
     if (!scope) return;
     const verify = () => {
@@ -341,6 +390,7 @@ export default function Research() {
     if (!paused) setInfo("");
   }
   function update(patch: Partial<Page>) {
+    if (patch.cases && patch.active === undefined) mark("forecast_modified");
     edit((old) => ({
       ...old,
       pages: old.pages.map((item) =>
@@ -354,7 +404,7 @@ export default function Research() {
       setInfo("Page limit reached. Export your work first.");
       return;
     }
-    if (!scope && new URLSearchParams(location.search).has("company"))
+    if (!demo && !scope && new URLSearchParams(location.search).has("company"))
       history.replaceState(null, "", "/");
     setQuery("");
     setMenu(false);
@@ -372,6 +422,7 @@ export default function Research() {
     window.scrollTo({ top: 0 });
   }
   function openReport(report: Report) {
+    mark("company_selected");
     const existing = book.pages.find((item) => item.id === report.ticker);
     select(
       existing && !existing.archived
@@ -384,6 +435,7 @@ export default function Research() {
   }
   function insert(block: Block) {
     if (!layout.includes(block)) {
+      if (block === "Valuation") mark("valuation_added");
       setRemoved(null);
       const order = [...layout, block];
       if (block === "Chart") {
@@ -566,7 +618,15 @@ export default function Research() {
   const growth = change(r);
   const following = book.tracked?.some((t) => t.ticker === r.ticker) ?? false;
   function tour(i: number) {
+    if (i === 1 && window.matchMedia("(max-width:800px)").matches) {
+      assumptions.current?.showModal();
+      return;
+    }
     if (i === 0) {
+      if (!layout.includes("Chart")) {
+        insert("Chart");
+        return;
+      }
       const details =
         document.querySelector<HTMLDetailsElement>(".source details");
       if (details) {
@@ -691,9 +751,9 @@ export default function Research() {
             <TrendingUp size={16} /> Stock watchlist{" "}
             <span className="end">{book.tracked?.length ?? 0}</span>
           </button>
-          <Link href="/demo">
+          <Link href={demo ? "/" : "/demo"}>
             <Activity size={16} />
-            Sample portfolio
+            {demo ? "My research" : "Research demo"}
           </Link>
           <button
             className="mobile tour-btn"
@@ -781,7 +841,8 @@ export default function Research() {
             </button>
           ))}
           <button className="quiet" onClick={() => search.current?.showModal()}>
-            Browse {tickerCount.toLocaleString("en-US")} stocks{" "}
+            {modelCount.toLocaleString("en-US")} models ·{" "}
+            {tickerCount.toLocaleString("en-US")} symbols
             <ChevronRight size={14} />
           </button>
           <Link href="/guides" className="help-link">
@@ -872,25 +933,116 @@ export default function Research() {
               </button>
             </div>
           </div>
+          {intro && (
+            <div className="research-intro">
+              <div className="row">
+                <strong>
+                  {demo
+                    ? "Stock pitch demo · Separate browser draft"
+                    : "Your free workspace for stock research"}
+                </strong>
+                {demo ? (
+                  <Link href="/">My notebook →</Link>
+                ) : (
+                  <button
+                    aria-label="Dismiss introduction"
+                    onClick={() => {
+                      setIntro(false);
+                      try {
+                        localStorage.setItem(introKey, "done");
+                      } catch {
+                        setStorageIssue(true);
+                      }
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+              {!guided ? (
+                <>
+                  <p>
+                    Explore {r.name} or search for another company. Test a
+                    forecast and write a thesis. No account required.
+                  </p>
+                  <div className="intro-actions">
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        setGuided(true);
+                        mark("research_started");
+                      }}
+                    >
+                      Start guided research
+                    </button>
+                    <button onClick={() => newPage.current?.showModal()}>
+                      Browse templates
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="intro-actions">
+                  {steps.map(([event, label], i) => (
+                    <button
+                      key={event}
+                      onClick={() => {
+                        if (i === 4) exportDialog.current?.showModal();
+                        else if (i === 2) {
+                          const button =
+                            document.querySelector<HTMLButtonElement>(
+                              ".compare-lines",
+                            );
+                          if (!button) return insert("Chart");
+                          if (button.getAttribute("aria-pressed") !== "true")
+                            button.click();
+                          button.scrollIntoView({ block: "center" });
+                        } else tour(i === 3 ? 2 : i);
+                      }}
+                    >
+                      {done.includes(event) ? <Check size={15} /> : i + 1}{" "}
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           {info && (
             <p className="notice" role="status">
               {info}
             </p>
           )}
-          {incoming && incoming.ticker === r.ticker && (
-            <button
-              onClick={() =>
-                select({
-                  ...p,
-                  report: incoming,
-                  id: crypto.randomUUID(),
-                  title: p.title + " · " + incoming.year,
-                })
-              }
-            >
-              Compare {incoming.year} sales of {dollars(incoming.sales[2])} in a
-              new copy
-            </button>
+          {incoming && (
+            <div className="research-intro">
+              <strong>
+                New filing · FY {incoming.year} sales{" "}
+                {dollars(incoming.sales[2])}
+              </strong>
+              {yearsElapsed > 0 && yearsElapsed <= 5 && (
+                <p>
+                  Your {p.active ? "alternative" : "base"} case from FY {r.year}{" "}
+                  projects {dollars(expectedSales)} for FY {incoming.year}.
+                  Reported sales were{" "}
+                  {dollars(Math.abs(incoming.sales[2] - expectedSales))}{" "}
+                  {incoming.sales[2] >= expectedSales ? "above" : "below"} that
+                  estimate.
+                </p>
+              )}
+              <button
+                className="primary"
+                disabled={syncing}
+                onClick={() =>
+                  select({
+                    ...p,
+                    report: incoming,
+                    id: crypto.randomUUID(),
+                    title: p.title + " · " + incoming.year,
+                  })
+                }
+              >
+                Open FY {incoming.year} in a copy · Keep original
+              </button>
+            </div>
           )}
           <fieldset disabled={!ready || syncing} key={p.id}>
             <div className={"row heading landscape " + cover}>
@@ -999,6 +1151,39 @@ export default function Research() {
                 </strong>
               </div>
             </section>
+            <div className="evidence-bar">
+              <small>
+                Saved FY {r.year} · Bulk filings through {coverageEnd}
+                {r.accession === "000032019326000026" &&
+                  " · Apple updated separately"}
+              </small>
+              <button
+                onClick={() => {
+                  const citation =
+                    r.ticker +
+                    " FY " +
+                    r.year +
+                    " · Sales $" +
+                    r.sales[2].toLocaleString("en-US", {
+                      maximumFractionDigits: 6,
+                    }) +
+                    "M (" +
+                    pct(growth) +
+                    " YoY) · " +
+                    r.source;
+                  const note = [p.note, citation].filter(Boolean).join("\n\n");
+                  if (note.length > 20000)
+                    return setInfo("Shorten your notes to add this citation.");
+                  update({ note });
+                  insert("Notes");
+                }}
+              >
+                <Plus size={14} /> Cite sales in notes
+              </button>
+              <button className="mobile" onClick={() => tour(1)}>
+                Edit assumptions
+              </button>
+            </div>
             <div className="gridbook">
               {layout.map((block, index) => {
                 const kind = block.startsWith("Text-")
@@ -1071,7 +1256,10 @@ export default function Research() {
                     </div>
                     {block === "Chart" ? (
                       <>
-                        <Chart page={p} />
+                        <Chart
+                          page={p}
+                          onCompare={() => mark("scenarios_compared")}
+                        />
                         <details>
                           <summary>What changed?</summary>
                           <p>
@@ -1126,6 +1314,7 @@ export default function Research() {
                         </details>
                         <a
                           className="quiet"
+                          onClick={() => mark("filing_opened")}
                           href={r.source}
                           target="_blank"
                           rel="noreferrer"
@@ -1164,6 +1353,13 @@ export default function Research() {
                           }
                         />
                       </div>
+                    ) : (block === "Valuation" ||
+                        block === "Statements" ||
+                        block === "Python") &&
+                      needsMargin(r, p.cases[p.active]) ? (
+                      <button onClick={() => tour(1)}>
+                        Set a target margin in Scenario model to continue →
+                      </button>
                     ) : block === "Model" ? (
                       <Model page={p} update={update} />
                     ) : block === "Valuation" ? (
@@ -1194,7 +1390,10 @@ export default function Research() {
                           }
                         }}
                         value={p.note}
-                        onChange={(e) => update({ note: e.target.value })}
+                        onChange={(e) => {
+                          if (e.target.value.trim()) mark("thesis_started");
+                          update({ note: e.target.value });
+                        }}
                       />
                     )}
                   </section>
@@ -1254,6 +1453,7 @@ export default function Research() {
           </fieldset>
           <footer>
             Historical filings · Scenarios are your assumptions.{" "}
+            <Link href="/demo/portfolio">Portfolio demo</Link> ·{" "}
             <Link href="/privacy">Privacy</Link> ·{" "}
             <a href="https://github.com/JayadityaVetsa/FinDashDesign">
               GitHub ↗
@@ -1261,7 +1461,30 @@ export default function Research() {
           </footer>
         </main>
       </div>
-      <ResearchExport dialog={exportDialog} page={p} onExport={() => {}} />
+      <dialog
+        ref={assumptions}
+        className="assumptions"
+        aria-label="Edit assumptions"
+      >
+        <div className="row">
+          <h2>{r.ticker} · Year 5 sales</h2>
+          <strong>
+            {dollars(r.sales[2] * (1 + p.cases[p.active].growth / 100) ** 5)}
+          </strong>
+        </div>
+        <Model page={p} update={update} />
+        <button
+          className="primary"
+          onClick={() => assumptions.current?.close()}
+        >
+          Done
+        </button>
+      </dialog>
+      <ResearchExport
+        dialog={exportDialog}
+        page={p}
+        onExport={() => mark("export_requested")}
+      />
       <NewPage key={r.ticker} dialog={newPage} initial={r} create={select} />
       <Guide dialog={guide} onStep={tour} />
       <dialog ref={styleDialog} aria-label="Page cover">

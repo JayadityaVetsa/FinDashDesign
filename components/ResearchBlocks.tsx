@@ -109,7 +109,13 @@ export function Model({ page: p, update }: Props) {
     </>
   );
 }
-export function Chart({ page: p }: { page: Page }) {
+export function Chart({
+  page: p,
+  onCompare,
+}: {
+  page: Page;
+  onCompare: () => void;
+}) {
   const r = p.report;
   const [hover, setHover] = useState<number | null>(null);
   const [showBoth, both] = useState(false);
@@ -137,7 +143,10 @@ export function Chart({ page: p }: { page: Page }) {
         <button
           className="compare-lines"
           aria-pressed={showBoth}
-          onClick={() => both(!showBoth)}
+          onClick={() => {
+            if (!showBoth) onCompare();
+            both(!showBoth);
+          }}
         >
           {showBoth ? "Hide other case" : "Compare cases"}
         </button>
