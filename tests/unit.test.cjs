@@ -236,3 +236,43 @@ test("legacy layouts retain their chart and new text blocks validate independent
  delete p.texts[key];
  assert.equal(validBook(book),false);
 });
+
+test("updated Apple snapshot, optional equity bridge and report boundaries", () => {
+  const {fromTemplate, dcf, initialValuation} = require("../lib/research.ts");
+  const {researchReport} = require("../lib/researchReport.ts");
+  const r = blank().pages[0].report;
+  assert.ok(r.year >= 2026);
+  if (r.year === 2026) {
+    assert.deepEqual(r.sales, [391035,416161,478834]);
+    assert.equal(r.income,158063);
+  }
+  const p = fromTemplate(r, "pitch");
+  p.code = "private-code";
+  p.valuation = {...initialValuation, tax: 25, cash: 40, debt: 10, shares: 2};
+  assert.ok(validBook({pages:[p],selected:p.id}));
+  const v = dcf(100, {growth:0,margin:20},p.valuation);
+  assert.equal(v.flows[0].cash,10.5);
+  assert.equal(v.perShare,(v.value+30)/2);
+  assert.equal(dcf(100,p.cases[0],initialValuation).equity,null);
+  const report = researchReport(p);
+  assert.ok(report.markdown.includes(r.source));
+  assert.ok(!report.markdown.includes(p.code));
+  assert.equal(report.csv.split("\r\n").length,14);
+  assert.match(report.summary[0],/per share/);
+  p.valuation.shares = 0;
+  assert.equal(validBook({pages:[p],selected:p.id}),false);
+});
+test("missing and extreme margins need explicit input per case even on legacy pages",()=>{
+  const {fromTemplate,needsMargin} = require("../lib/research.ts");
+  const {researchReport} = require("../lib/researchReport.ts");
+  for (const income of [null,-200,200]) {
+    const p = fromTemplate({...library[0],sales:[90,95,100],income},"pitch");
+    assert.equal(p.cases[0].margin,0);
+    p.cases[0].margin=15;
+    assert.ok(needsMargin(p.report,p.cases[0]));
+    assert.equal(researchReport(p).cases[0].value,null);
+    p.cases[0].marginConfirmed=true;
+    assert.ok(researchReport(p).cases[0].value);
+    assert.equal(researchReport(p).cases[1].value,null);
+  }
+});

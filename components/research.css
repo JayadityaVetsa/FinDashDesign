@@ -1685,3 +1685,19 @@
   display:flex; align-items:center; gap:8px; margin:8px 0 0; font-size:13px;
   & input {width:16px; height:16px; margin:0; accent-color:var(--mint);}
 }
+#research-print { display:none; }
+@media print {
+  body:has(#research-print) > :not(#research-print) { display:none!important; }
+  body:has(#research-print) { background:white; height:auto; overflow:visible; }
+  #research-print {
+    display:block; color:#163731; font:10pt/1.45 Arial,sans-serif; overflow-wrap:anywhere;
+    & header { font-size:9pt; font-weight:bold; letter-spacing:2px; border-bottom:2pt solid #14705d; padding-bottom:8pt; }
+    & h1 { font: bold 24pt Georgia, serif; margin:14pt 0 3pt; }
+    & h2 { font:bold 14pt Georgia, serif; margin:16pt 0 4pt; break-after:avoid; }
+    & p { white-space:pre-wrap; margin:4pt 0; }
+    & table { width:100%; font-size:8pt; margin-top:14pt; text-align:right; break-inside:avoid; }
+    & th, & td { padding:5pt 1pt; border-bottom:1px solid #becbc6; }
+    & th:first-child { text-align:left; }
+    & footer { border-top:1pt solid #14705d; margin-top:20pt; padding-top:8pt; font-size:8pt; }
+  }
+}

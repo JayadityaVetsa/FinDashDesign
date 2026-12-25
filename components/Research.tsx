@@ -1,4 +1,5 @@
 "use client";
+import ResearchExport from "./ResearchExport";
 import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import {
@@ -91,18 +92,8 @@ const preview = process.env.NEXT_PUBLIC_GUEST_ONLY === "true";
 const localKey = "findash-research-guest-v1";
 const starterSet = library.slice(0, 5).map((c) => reportFor(c.ticker) ?? c);
 type Sync = { book: Book; revision: number };
-function exportPage(p: Page) {
-  const href = URL.createObjectURL(
-    new Blob([JSON.stringify(p, null, 2)], { type: "application/json" }),
-  );
-  const a = document.createElement("a");
-  a.href = href;
-  a.download = p.report.ticker + "-research.json";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(href), 500);
-}
-
 export default function Research() {
+  const exportDialog = useRef<HTMLDialogElement>(null);
   const newPage = useRef<HTMLDialogElement>(null),
     guide = useRef<HTMLDialogElement>(null),
     styleDialog = useRef<HTMLDialogElement>(null),
@@ -854,8 +845,8 @@ export default function Research() {
               </button>
               <button
                 aria-label="Export page"
-                title="Export page as JSON"
-                onClick={() => exportPage(p)}
+                title="Export PDF, Markdown, CSV or JSON"
+                onClick={() => exportDialog.current?.showModal()}
               >
                 <Download size={16} />
               </button>
@@ -1270,6 +1261,7 @@ export default function Research() {
           </footer>
         </main>
       </div>
+      <ResearchExport dialog={exportDialog} page={p} onExport={() => {}} />
       <NewPage key={r.ticker} dialog={newPage} initial={r} create={select} />
       <Guide dialog={guide} onStep={tour} />
       <dialog ref={styleDialog} aria-label="Page cover">
