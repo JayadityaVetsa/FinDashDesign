@@ -228,6 +228,7 @@ export function StockFinder({
       cik: "",
       report: undefined,
     };
+  const [modelsOnly, setModelsOnly] = useState(false);
   const stocks = watch
     ? tracked
         .map((x) => itemFor(x.ticker))
@@ -238,7 +239,7 @@ export function StockFinder({
             c.ticker === symbol,
         )
     : q
-      ? findCompanies(q)
+      ? findCompanies(q, modelsOnly)
       : suggestions.map(itemFor);
   const custom =
     !watch &&
@@ -305,6 +306,16 @@ export function StockFinder({
           Watchlist · {tracked.length}
         </button>
       </div>
+      {!watch && (
+        <label className="model-filter">
+          <input
+            type="checkbox"
+            checked={modelsOnly}
+            onChange={(e) => setModelsOnly(e.target.checked)}
+          />{" "}
+          Only companies with a model
+        </label>
+      )}
       <div className="stock-results" key={query + watch}>
         {pages.map((p) => (
           <button key={p.id} className="choice" onClick={() => select(p)}>
@@ -319,7 +330,7 @@ export function StockFinder({
             : tickerCount.toLocaleString("en-US") +
               " symbols · " +
               modelCount.toLocaleString("en-US") +
-              " models · Filings through " +
+              " models · Bulk coverage through " +
               coverageEnd}
         </p>
         {tracked.length >= 200 && (
@@ -394,7 +405,8 @@ export function StockFinder({
               </div>
               {!r && (
                 <small>
-                  Tracking only · No qualifying three-year sales history
+                  Tracking only · No comparable three-year sales series in this
+                  snapshot. Check filings or use + to track.
                 </small>
               )}
               {watch && item && (

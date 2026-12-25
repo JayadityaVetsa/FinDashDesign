@@ -1681,3 +1681,7 @@
   display:block; background:var(--canvas); border:1px solid var(--edge);
   border-radius:8px; padding:9px; width:100%; color:var(--ink); margin-top:6px;
 }
+.research dialog.stock-finder .model-filter {
+  display:flex; align-items:center; gap:8px; margin:8px 0 0; font-size:13px;
+  & input {width:16px; height:16px; margin:0; accent-color:var(--mint);}
+}
