@@ -1,6 +1,6 @@
 // Rebuild the offline research directory without requiring a database server.
 import { DuckDBInstance } from "../data/tools/node_modules/@duckdb/node-api/lib/index.js";
-import { writeFile, rename, mkdir } from "node:fs/promises";
+import { readFile, writeFile, rename, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 
 const root = "data/sec/";
@@ -127,6 +127,24 @@ for (const { ticker, name, cik, exchange } of tickers) {
     ...snapshot(String(Number(cik))),
   ]);
 }
+// Reviewed against Item 8 of Apple's 10-K before the next bulk release.
+// https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm
+const apple = entries.find(
+  ([symbol, , cik]) => symbol === "AAPL" && cik === "320193",
+);
+if (apple && (apple[4] ?? 0) < 2026)
+  apple.splice(
+    4,
+    8,
+    2026,
+    "2026-09-26",
+    "0000320193-26-000026",
+    tags.indexOf("RevenueFromContractWithCustomerExcludingAssessedTax"),
+    158063,
+    391035,
+    416161,
+    478834,
+  );
 const modeled = entries.filter((e) => e.length > 4).length;
 console.log(
   range,
@@ -135,6 +153,21 @@ console.log(
 );
 if (entries.length < 9000 || modeled < 2000)
   throw Error("Unexpected coverage drop, retaining current snapshot");
+const previous = JSON.parse(
+  await readFile("backend/src/main/resources/catalog.json", "utf8"),
+);
+if (range.last_date < previous.last_date)
+  throw Error("Bulk filing coverage moved backwards. Retaining current snapshot.");
+const prior = new Map(previous.entries.map((entry) => [entry[0], entry]));
+const review = [];
+for (const [symbol, , cik, , year, , , , , , , sales] of entries) {
+  const old = prior.get(symbol);
+  if (!old?.[4] || old[2] !== cik) continue;
+  if (!year || year < old[4] || sales > old[11] * 2 || sales < old[11] / 2)
+    review.push({ symbol, oldYear: old[4], oldSales: old[11], year, sales });
+}
+console.log("Review lost models, older reports and large sales changes:", review.length);
+await writeFile(root + "review.json", JSON.stringify(review, null, 2));
 const output =
   JSON.stringify({ tags, ...range, entries }).replaceAll("],[", "],\n[") + "\n";
 console.log(
@@ -142,4 +175,7 @@ console.log(
   createHash("sha256").update(output).digest("hex"),
 );
 await writeFile("backend/src/main/resources/catalog.json.tmp", output);
-await rename("backend/src/main/resources/catalog.json.tmp", "backend/src/main/resources/catalog.json");
+await rename(
+  "backend/src/main/resources/catalog.json.tmp",
+  "backend/src/main/resources/catalog.json",
+);

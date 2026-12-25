@@ -1,0 +1,31 @@
+name: Review SEC catalog
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 9 7 * *"
+permissions:
+  contents: read
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run catalog:setup
+      - run: npm run catalog:refresh
+      - run: npm test
+      - run: git diff --stat -- backend/src/main/resources/catalog.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalog-for-review
+          path: |
+            backend/src/main/resources/catalog.json
+            data/sec/review.json
+          retention-days: 30
