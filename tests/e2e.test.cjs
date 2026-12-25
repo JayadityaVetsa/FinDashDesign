@@ -52,6 +52,16 @@ test('production API: accounts, ownership, CRUD, restart persistence, stale tabs
   assert.match(sitemap,/\/guides\/first-stock-watchlist/);
   assert.ok(sitemap.includes('/revenue-growth-calculator'));
   assert.ok(sitemap.includes('/guides/how-to-write-an-investment-thesis'));
+  const blog = await (await fetch(origin+'/blog')).text();
+  const links = [...new Set(Array.from(blog.matchAll(/href="(\/blog\/[a-z0-9-]+)"/g), match => match[1]))];
+  assert.ok(links.length >= 5);
+  for (const path of links) {
+    assert.ok(sitemap.includes(path));
+    const article = await (await fetch(origin+path)).text();
+    assert.ok(article.includes('BlogPosting') && article.includes('Sources and further reading'));
+    assert.ok(article.includes('rel="canonical" href="https://fin-dash-design-ad43.vercel.app'+path+'"'));
+  }
+  assert.equal((await fetch(origin+'/blog/unknown')).status,404);
   assert.ok(sitemap.includes('/stocks/orcl'));
   const oracle = await (await fetch(origin+'/stocks/orcl')).text();
   assert.match(oracle,/Oracle/);

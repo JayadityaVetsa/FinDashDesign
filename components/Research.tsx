@@ -1453,6 +1453,7 @@ export default function Research({ demo = false }: { demo?: boolean }) {
           </fieldset>
           <footer>
             Historical filings · Scenarios are your assumptions.{" "}
+            <Link href="/blog">Finance blog</Link> ·{" "}
             <Link href="/demo/portfolio">Portfolio demo</Link> ·{" "}
             <Link href="/privacy">Privacy</Link> ·{" "}
             <a href="https://github.com/JayadityaVetsa/FinDashDesign">

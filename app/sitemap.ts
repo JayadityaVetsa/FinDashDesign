@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { posts } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 import { stockExamples } from "@/lib/stockExamples";
 import { reportFor } from "@/lib/directory";
@@ -8,6 +9,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/",
     "/demo",
     "/guides",
+    "/blog",
+    ...posts.map(({ slug }) => "/blog/" + slug),
     "/revenue-growth-calculator",
     ...stockExamples
       .filter(([ticker]) => reportFor(ticker))
